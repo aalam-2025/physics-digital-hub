@@ -1,7 +1,9 @@
 export const WELCOME_GUIDANCE_DELAY_MS = 5000;
+export const MEMBERS_GUIDANCE_DELAY_MS = 5000;
 export const AUTO_SCREEN_ADVANCE_ENABLED = false;
 
 export type PublicScreen = 'welcome' | 'members' | 'video';
+export type GuidanceScreenVariant = 'welcome' | 'members';
 export type GuidanceInputMode = 'desktop' | 'touch';
 export type GuidancePlacement = 'right' | 'below';
 
@@ -20,6 +22,15 @@ export interface GuidanceLayoutInput {
   copyRect: LayoutRect;
   buttonRect: LayoutRect;
   artRect: LayoutRect | null;
+  footerRect: LayoutRect | null;
+}
+
+export interface MembersGuidanceLayoutInput {
+  viewportWidth: number;
+  viewportHeight: number;
+  stageRect: LayoutRect;
+  buttonRect: LayoutRect;
+  cardsRect: LayoutRect | null;
   footerRect: LayoutRect | null;
 }
 
@@ -58,11 +69,40 @@ export function getWelcomeGuidanceMessage(inputMode: GuidanceInputMode): string 
     : 'Ready to explore? Click MEET THE TEAM to continue!';
 }
 
+export function getMembersGuidanceMessage(inputMode: GuidanceInputMode): string {
+  return inputMode === 'touch'
+    ? 'Want to explore our project? Tap WATCH PROJECT EXPLANATION to continue!'
+    : 'Want to explore our project? Click WATCH PROJECT EXPLANATION to continue!';
+}
+
+export function getGuidanceMessage(
+  screenVariant: GuidanceScreenVariant,
+  inputMode: GuidanceInputMode,
+): string {
+  return screenVariant === 'members'
+    ? getMembersGuidanceMessage(inputMode)
+    : getWelcomeGuidanceMessage(inputMode);
+}
+
 export function detectGuidanceInputMode(
   hasCoarsePointer: boolean,
   viewportWidth: number,
 ): GuidanceInputMode {
   return hasCoarsePointer || viewportWidth <= 760 ? 'touch' : 'desktop';
+}
+
+export function shouldStartMembersGuidance(params: {
+  view: 'public' | 'dashboard';
+  screen: PublicScreen;
+  sequenceComplete: boolean;
+  dismissed: boolean;
+}): boolean {
+  return (
+    params.view === 'public' &&
+    params.screen === 'members' &&
+    params.sequenceComplete &&
+    !params.dismissed
+  );
 }
 
 /**
@@ -95,9 +135,9 @@ export function rectsIntersect(a: LayoutRect, b: LayoutRect, marginPx = 4): bool
 }
 
 /**
- * Computes responsive, overlap-free guidance cloud placement using real element
- * measurements so the callout never encroaches on the 3D Solar Tracker, heading,
- * button, or bottom stage bar.
+ * Computes responsive, overlap-free guidance cloud placement on Screen 01 using
+ * real element measurements so the fluffy cloud never encroaches on the
+ * 3D Solar Tracker, Sun, heading, button, or bottom stage bar.
  */
 export function computeGuidancePlacement(input: GuidanceLayoutInput): GuidancePlacementResult {
   const gapPx = 18;
@@ -107,17 +147,17 @@ export function computeGuidancePlacement(input: GuidanceLayoutInput): GuidancePl
   const availableRightWidth = rightUpperBound - (input.buttonRect.right + gapPx);
   const compact = input.viewportWidth <= 420 || input.viewportHeight <= 700;
 
-  if (input.viewportWidth >= 980 && availableRightWidth >= 236) {
+  if (input.viewportWidth >= 980 && availableRightWidth >= 250) {
     return {
       placement: 'right',
-      maxWidth: Math.min(340, Math.floor(availableRightWidth)),
+      maxWidth: Math.min(344, Math.floor(availableRightWidth)),
       compact,
     };
   }
 
   const maxBelowWidth = Math.max(
-    220,
-    Math.min(360, Math.floor(input.copyRect.width)),
+    240,
+    Math.min(344, Math.floor(input.copyRect.width)),
   );
   return {
     placement: 'below',
@@ -127,9 +167,45 @@ export function computeGuidancePlacement(input: GuidanceLayoutInput): GuidancePl
 }
 
 /**
- * Deterministic 5-second visual hint scheduler for Screen 01 only.
- * Guarantees no duplicate timers, immediate cancellation on activation/unmount,
- * and zero automatic screen transitions.
+ * Computes responsive, overlap-free guidance cloud placement on Screen 02 around
+ * WATCH PROJECT EXPLANATION so the centered button never shifts sideways and the
+ * fluffy cloud never obscures any member card, designation tag, or footer.
+ */
+export function computeMembersGuidancePlacement(
+  input: MembersGuidanceLayoutInput,
+): GuidancePlacementResult {
+  const gapPx = 22;
+  const stageSafetyMargin = 16;
+  const rightBoundary = Math.min(
+    input.stageRect.right - stageSafetyMargin,
+    input.viewportWidth - stageSafetyMargin,
+  );
+  const availableRightWidth = rightBoundary - (input.buttonRect.right + gapPx);
+  const compact = input.viewportWidth <= 420 || input.viewportHeight <= 700;
+
+  if (input.viewportWidth >= 1040 && availableRightWidth >= 274) {
+    return {
+      placement: 'right',
+      maxWidth: Math.min(346, Math.floor(availableRightWidth)),
+      compact,
+    };
+  }
+
+  const maxBelowWidth = Math.max(
+    248,
+    Math.min(348, Math.floor(input.stageRect.width)),
+  );
+  return {
+    placement: 'below',
+    maxWidth: maxBelowWidth,
+    compact,
+  };
+}
+
+/**
+ * Deterministic 5-second visual hint scheduler shared cleanly across Screen 01
+ * and post-completion Screen 02. Guarantees no duplicate timers, immediate
+ * cancellation on activation/unmount, and zero automatic screen transitions.
  */
 export function createWelcomeGuidanceScheduler(
   onRevealChange: (visible: boolean) => void,
@@ -180,3 +256,4 @@ export function createWelcomeGuidanceScheduler(
     },
   };
 }
+

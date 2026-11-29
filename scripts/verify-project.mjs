@@ -110,12 +110,16 @@ for (const surface of [
 if (!app.includes('selectedMember && <MemberName name={selectedMember.name}/>')) fail('Selected-profile confirmation does not show the Project Leader badge');
 if (!app.includes('isProjectLeader(dashboard.profile.display_name) && <> <ProjectLeaderBadge/>')) fail('Dashboard welcome heading does not show the Project Leader badge');
 
-// Protect manual-only visitor navigation across all presentation screens and the 5-second visual Welcome guidance cloud.
+// Protect manual-only visitor navigation across all presentation screens and the 5-second visual guidance clouds.
+const controls3dSource = fs.readFileSync(path.join(root, 'src/components/WelcomeControls3D.tsx'), 'utf8');
 const visitorJourneyChecks = [
   ['welcome-to-team manual navigation component', /<WelcomeTeamButton3D\b[^>]*onActivate=\{handleMeetTeamClick\}/],
   ['welcome manual-only transition guard', /resolveNextScreenOnAction\(current,\s*'manual-meet-team'\)/],
-  ['team-to-video manual navigation', /onClick=\{\(\) => setScreen\('video'\)\}[^>]*>WATCH PROJECT EXPLANATION/],
-  ['five-second visual-only guidance cloud scheduler', /createWelcomeGuidanceScheduler\([\s\S]*WELCOME_GUIDANCE_DELAY_MS/],
+  ['team-to-video manual navigation component', /<WatchExplanationButton3D\b[^>]*onActivate=\{handleWatchExplanationClick\}/],
+  ['team-to-video manual-only transition guard', /resolveNextScreenOnAction\(current,\s*'manual-watch-explanation'\)/],
+  ['Screen 01 five-second visual-only guidance cloud scheduler', /createWelcomeGuidanceScheduler\([\s\S]*WELCOME_GUIDANCE_DELAY_MS/],
+  ['Screen 02 completion-gated five-second visual-only guidance cloud scheduler', /shouldStartMembersGuidance\([\s\S]*sequenceComplete:\s*teamRevealState\.complete[\s\S]*createWelcomeGuidanceScheduler\([\s\S]*MEMBERS_GUIDANCE_DELAY_MS/],
+  ['shared fluffy 3D guidance cloud across Screen 01 and Screen 02', /<FloatingCloudGuidance3D\b[^>]*screenVariant="welcome"[\s\S]*<FloatingCloudGuidance3D\b[^>]*screenVariant="members"/],
   ['staggered team reveals complete early enough to read', /animationDelay: `\$\{index \* 300\}ms`/],
 ];
 const forbiddenAutoAdvancePatterns = [
@@ -124,6 +128,14 @@ const forbiddenAutoAdvancePatterns = [
 ];
 const missingJourneyFeatures = visitorJourneyChecks.filter(([, pattern]) => !pattern.test(app)).map(([label]) => label);
 if (missingJourneyFeatures.length) fail(`visitor journey checks missing: ${missingJourneyFeatures.join(', ')}`);
+if (
+  !controls3dSource.includes('SolarNavigationButton3D') ||
+  !controls3dSource.includes('MEET THE TEAM') ||
+  !controls3dSource.includes('WATCH PROJECT EXPLANATION') ||
+  !controls3dSource.includes('CLOUD_SILHOUETTE_SPEC')
+) {
+  fail('shared SolarNavigationButton3D or fluffy CLOUD_SILHOUETTE_SPEC is missing in WelcomeControls3D.tsx');
+}
 const forbiddenHits = forbiddenAutoAdvancePatterns.filter(([, pattern]) => pattern.test(app)).map(([label]) => label);
 if (forbiddenHits.length) fail(`forbidden automatic screen transition detected: ${forbiddenHits.join(', ')}`);
 if (!/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.credit-line\{opacity:1;transform:none/.test(styles)) {
@@ -193,6 +205,14 @@ const scrollDirectorSource = fs.readFileSync(path.join(root, 'src/lib/cinematicS
 if (!scrollDirectorSource.includes('createCinematicScrollDirector') || !app.includes('createCinematicScrollDirector(')) {
   fail('Stage 2 Refinement 3 CinematicScrollDirector is missing or not wired in App.tsx');
 }
+const amanComponentSource = fs.readFileSync(path.join(root, 'src/components/AmanArchitectReveal.tsx'), 'utf8');
+if (
+  !amanComponentSource.includes('AmanArchitectStage') ||
+  !app.includes('AmanOuterChassis') ||
+  !styles.includes('aman-side-clamp')
+) {
+  fail('Stage 2 Refinement 4 Aman Alam Architect of Light reveal is missing or not wired');
+}
 
-console.log(`Project verification passed: ${requiredFiles.length} required files, exact eight-member order/codes, Project Leader UI/export, solar identity, Phase 3B particle and scramble effects, Stage 2 Refinement 3 eight-member sequential cinematic director and auto-follow scroll director, friendly authentication feedback, 20/60 shared-gate limit, responsive/reduced-motion styles, database upgrade path, QR navigation, emergency configuration, and secret-file checks.`);
+console.log(`Project verification passed: ${requiredFiles.length} required files, exact eight-member order/codes, Project Leader UI/export, solar identity, Phase 3B particle and scramble effects, Stage 2 Refinement 3 eight-member sequential cinematic director and auto-follow scroll director, Stage 2 Refinement 4 Aman Architect reveal, friendly authentication feedback, 20/60 shared-gate limit, responsive/reduced-motion styles, database upgrade path, QR navigation, emergency configuration, and secret-file checks.`);
 console.log('Note: this check does not replace TypeScript compilation, Supabase migration execution, secure account provisioning, Edge Function deployment, or live service tests.');

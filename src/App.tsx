@@ -13,7 +13,12 @@ import {
   MemberCinematicIntroStage,
   TeamShowcaseAtmosphere,
 } from './components/TeamShowcase3D';
-import { WelcomeGuidanceCloud, WelcomeTeamButton3D } from './components/WelcomeControls3D';
+import { AmanOuterChassis } from './components/AmanArchitectReveal';
+import {
+  FloatingCloudGuidance3D,
+  WatchExplanationButton3D,
+  WelcomeTeamButton3D,
+} from './components/WelcomeControls3D';
 import { env, isDemoMode } from './lib/config';
 import {
   createCinematicScrollDirector,
@@ -30,7 +35,9 @@ import { gateFunction, memberFunction, publicFunction, supabase } from './lib/su
 import { getCardRevealTiming, getMemberDesignation, getMemberIdentityProfile } from './lib/teamRoster';
 import {
   createWelcomeGuidanceScheduler,
+  MEMBERS_GUIDANCE_DELAY_MS,
   resolveNextScreenOnAction,
+  shouldStartMembersGuidance,
   WELCOME_GUIDANCE_DELAY_MS,
 } from './lib/welcomeGuidance';
 
@@ -502,12 +509,18 @@ function App() {
   );
   const [guidanceVisible, setGuidanceVisible] = useState(false);
   const [guidanceDismissed, setGuidanceDismissed] = useState(false);
+  const [membersGuidanceVisible, setMembersGuidanceVisible] = useState(false);
+  const [membersGuidanceDismissed, setMembersGuidanceDismissed] = useState(false);
   const [teamRevealState, setTeamRevealState] = useState<CinematicDirectorSnapshot>(() => createInitialSnapshot());
   const [scrollFollowState, setScrollFollowState] = useState<ScrollMotionState>('idle');
   const guidanceSchedulerRef = useRef<ReturnType<typeof createWelcomeGuidanceScheduler> | null>(null);
   const welcomeNavigatingRef = useRef(false);
   const welcomeCtaZoneRef = useRef<HTMLDivElement>(null);
   const meetTeamBtnRef = useRef<HTMLButtonElement>(null);
+  const membersGuidanceSchedulerRef = useRef<ReturnType<typeof createWelcomeGuidanceScheduler> | null>(null);
+  const membersNavigatingRef = useRef(false);
+  const membersCtaZoneRef = useRef<HTMLDivElement>(null);
+  const watchExplanationBtnRef = useRef<HTMLButtonElement>(null);
   const teamScreenRef = useRef<HTMLElement>(null);
   const scrollDirectorRef = useRef<CinematicScrollDirector | null>(null);
   const stageLightFrameRef = useRef<number>(0);
@@ -549,6 +562,58 @@ function App() {
       }
     };
   }, [screen, view]);
+
+  // Reset Screen 02 guidance cloud state whenever leaving or freshly entering Screen 02.
+  useEffect(() => {
+    if (view !== 'public' || screen !== 'members') {
+      membersGuidanceSchedulerRef.current?.cleanup();
+      membersGuidanceSchedulerRef.current = null;
+      membersNavigatingRef.current = false;
+      setMembersGuidanceVisible(false);
+      setMembersGuidanceDismissed(false);
+      return;
+    }
+
+    membersNavigatingRef.current = false;
+    setMembersGuidanceVisible(false);
+    setMembersGuidanceDismissed(false);
+
+    return () => {
+      membersGuidanceSchedulerRef.current?.cleanup();
+      membersGuidanceSchedulerRef.current = null;
+    };
+  }, [screen, view]);
+
+  // Reveal Screen 02 guidance cloud strictly 5,000 ms AFTER all eight member reveals complete.
+  useEffect(() => {
+    if (
+      !shouldStartMembersGuidance({
+        view,
+        screen,
+        sequenceComplete: teamRevealState.complete,
+        dismissed: membersGuidanceDismissed,
+      })
+    ) {
+      return;
+    }
+    if (membersGuidanceSchedulerRef.current) {
+      return;
+    }
+
+    const scheduler = createWelcomeGuidanceScheduler(
+      (visible) => setMembersGuidanceVisible(visible),
+      MEMBERS_GUIDANCE_DELAY_MS,
+    );
+    membersGuidanceSchedulerRef.current = scheduler;
+    scheduler.start();
+
+    return () => {
+      scheduler.cleanup();
+      if (membersGuidanceSchedulerRef.current === scheduler) {
+        membersGuidanceSchedulerRef.current = null;
+      }
+    };
+  }, [screen, view, teamRevealState.complete, membersGuidanceDismissed]);
 
   // Sequential cinematic member reveal director + coordinated camera scroll director on Screen 02.
   useEffect(() => {
@@ -714,6 +779,15 @@ function App() {
     setGuidanceDismissed(true);
     setGuidanceVisible(false);
     setScreen((current) => resolveNextScreenOnAction(current, 'manual-meet-team'));
+  }, [screen, view]);
+
+  const handleWatchExplanationClick = useCallback(() => {
+    if (membersNavigatingRef.current || view !== 'public' || screen !== 'members') return;
+    membersNavigatingRef.current = true;
+    membersGuidanceSchedulerRef.current?.dismiss();
+    setMembersGuidanceDismissed(true);
+    setMembersGuidanceVisible(false);
+    setScreen((current) => resolveNextScreenOnAction(current, 'manual-watch-explanation'));
   }, [screen, view]);
 
   useEffect(() => {
@@ -1056,7 +1130,8 @@ function App() {
             <div className="welcome-rule"><span/><small>A SCHOOL ANNUAL EXHIBITION PROJECT</small></div>
             <div className="welcome-cta-zone" ref={welcomeCtaZoneRef}>
               <WelcomeTeamButton3D buttonRef={meetTeamBtnRef} onActivate={handleMeetTeamClick} />
-              <WelcomeGuidanceCloud
+              <FloatingCloudGuidance3D
+                screenVariant="welcome"
                 visible={guidanceVisible}
                 dismissed={guidanceDismissed}
                 ctaZoneRef={welcomeCtaZoneRef}
@@ -1131,6 +1206,7 @@ function App() {
                   data-member-code={member.code}
                   data-reveal-phase={phase}
                   data-reveal-concept={revealSpec.concept}
+                  data-aman-architect-reveal={member.code === '01' ? 'the-architect-of-light' : undefined}
                   aria-label={`${member.code} ${member.name}${designation ? `, ${designation.label}` : ''}`}
                   onPointerMove={handleCardPointerMove}
                   onPointerLeave={handleCardPointerLeave}
@@ -1148,6 +1224,7 @@ function App() {
                       visible={isTagVisible}
                     />
                   )}
+                  {member.code === '01' && <AmanOuterChassis phase={phase} />}
                   <span className="credit-chassis-extrude" aria-hidden="true" />
                   <div className="credit-plate">
                     <div className="credit-plate-cavity" aria-hidden="true" />
@@ -1179,7 +1256,19 @@ function App() {
           </div>
           <div className="team-solar-marquee" aria-hidden="true"><div className="team-solar-marquee-track"><span>DUAL AXIS TRACKING</span><i>✦</i><span>SOLAR ENERGY</span><i>✦</i><span>PHYSICS IN ACTION</span><i>✦</i><span>RENEWABLE TECHNOLOGY</span><i>✦</i><span>DUAL AXIS TRACKING</span><i>✦</i><span>SOLAR ENERGY</span><i>✦</i><span>PHYSICS IN ACTION</span><i>✦</i><span>RENEWABLE TECHNOLOGY</span><i>✦</i></div></div>
           <div className="team-tagline"><span/> EIGHT MEMBERS. ONE VISION.</div>
-          <button className="intro-continue members-continue" type="button" onClick={() => setScreen('video')}>WATCH PROJECT EXPLANATION <ArrowRight size={15}/></button>
+          <div className="members-cta-zone" ref={membersCtaZoneRef}>
+            <WatchExplanationButton3D
+              buttonRef={watchExplanationBtnRef}
+              onActivate={handleWatchExplanationClick}
+            />
+            <FloatingCloudGuidance3D
+              screenVariant="members"
+              visible={membersGuidanceVisible}
+              dismissed={membersGuidanceDismissed}
+              ctaZoneRef={membersCtaZoneRef}
+              buttonRef={watchExplanationBtnRef}
+            />
+          </div>
           <div className="intro-bottom"><span>PROJECT CREDITS</span><span className="intro-progress intro-progress-stage2"><i className="progress-two"/></span><span>02 / 03</span></div>
         </main>
       )}

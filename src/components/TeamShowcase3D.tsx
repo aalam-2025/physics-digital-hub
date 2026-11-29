@@ -1,6 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { MemberRevealConcept, MemberRevealPhase } from '../lib/memberCinematicDirector';
 import type { IdentityVariant, MemberDesignation } from '../lib/teamRoster';
+import {
+  AmanArchitecturalAccents,
+  AmanArchitectStage,
+  AmanTagDockReticle,
+} from './AmanArchitectReveal';
 
 export function TeamShowcaseAtmosphere({
   activeConcept = null,
@@ -93,6 +98,7 @@ export function DesignationTag3D({
       data-testid={`designation-tag-${designation.kind}`}
     >
       <div className="tag-3d-entrance">
+        {revealConcept === 'solar-tech-awakening' && <AmanTagDockReticle />}
         <div className="tag-3d-float">
           <span className="tag-3d-extrusion" aria-hidden="true" />
           <span className="tag-3d-rim" aria-hidden="true" />
@@ -107,6 +113,10 @@ export function DesignationTag3D({
 }
 
 export function CardPrecisionAccents({ variant }: { variant: IdentityVariant }) {
+  if (variant === 'aman-tech-crown') {
+    return <AmanArchitecturalAccents />;
+  }
+
   return (
     <svg
       className={`credit-precision-svg is-${variant}`}
@@ -115,16 +125,6 @@ export function CardPrecisionAccents({ variant }: { variant: IdentityVariant }) 
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {variant === 'aman-tech-crown' && (
-        <g stroke="currentColor">
-          <path d="M12 28V12H28" strokeWidth="1.3" strokeOpacity="0.65" />
-          <path d="M348 128V144H332" strokeWidth="1.3" strokeOpacity="0.65" />
-          <path d="M12 136V144H22M338 12H348V20" strokeWidth="1" strokeOpacity="0.32" />
-          <path d="M62 12H206" strokeWidth="1" strokeOpacity="0.38" strokeDasharray="18 6 2 6" />
-          <circle cx="308" cy="116" r="24" strokeWidth="0.8" strokeOpacity="0.14" strokeDasharray="3 5" />
-          <path d="M308 86V146M278 116H338" strokeWidth="0.7" strokeOpacity="0.12" />
-        </g>
-      )}
       {variant === 'abhirup-project-crown' && (
         <g stroke="currentColor">
           <path d="M12 30V12H30" strokeWidth="1.4" strokeOpacity="0.78" />
@@ -166,26 +166,15 @@ export function MemberCinematicIntroStage({
   phase: MemberRevealPhase;
 }) {
   if (phase === 'waiting') return null;
+  if (concept === 'solar-tech-awakening') {
+    return <AmanArchitectStage phase={phase} />;
+  }
 
   return (
     <div
       className={`member-cinematic-fx fx-concept-${concept} phase-${phase}`}
       aria-hidden="true"
     >
-      {concept === 'solar-tech-awakening' && (
-        <>
-          <span className="fx-aman-sweep" />
-          <svg className="fx-stage-svg fx-aman-svg" viewBox="0 0 360 156" fill="none" preserveAspectRatio="none">
-            <path className="aman-grid-line" d="M18 24H342M18 132H342" stroke="#62ddff" strokeOpacity="0.38" strokeWidth="1" strokeDasharray="324" />
-            <path className="aman-grid-vert" d="M46 14V142M314 14V142" stroke="#53c8ff" strokeOpacity="0.28" strokeWidth="1" strokeDasharray="128" />
-            <g className="aman-azimuth-reticle" stroke="#85ebff">
-              <circle cx="304" cy="96" r="24" strokeWidth="1.1" strokeOpacity="0.62" strokeDasharray="5 4" />
-              <circle cx="304" cy="96" r="14" strokeWidth="0.9" strokeOpacity="0.45" />
-              <path d="M304 66V126M274 96H334" strokeWidth="0.9" strokeOpacity="0.52" />
-            </g>
-          </svg>
-        </>
-      )}
 
       {concept === 'golden-solar-crown' && (
         <>
@@ -293,6 +282,7 @@ export function DimensionalMemberName({
     '--name-reveal-delay': `${revealDelayMs}ms`,
   } as CSSProperties;
 
+  const isAmanSignature = concept === 'solar-tech-awakening';
   const conceptClass = concept ? `name-concept-${concept} phase-${phase}` : '';
 
   return (
@@ -306,6 +296,11 @@ export function DimensionalMemberName({
       <span className="member-name-3d-extrude-mid" aria-hidden="true">
         {nameText}
       </span>
+      {isAmanSignature && (
+        <span className="member-name-3d-bevel-edge" aria-hidden="true">
+          {nameText}
+        </span>
+      )}
       <span className="member-name-3d-face">{children}</span>
     </span>
   );

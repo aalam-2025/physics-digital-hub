@@ -1,26 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   AUTO_SCREEN_ADVANCE_ENABLED,
+  MEMBERS_GUIDANCE_DELAY_MS,
   WELCOME_GUIDANCE_DELAY_MS,
   computeGuidancePlacement,
+  computeMembersGuidancePlacement,
   createWelcomeGuidanceScheduler,
   detectGuidanceInputMode,
+  getGuidanceMessage,
+  getMembersGuidanceMessage,
   getWelcomeGuidanceMessage,
   rectsIntersect,
   resolveNextScreenOnAction,
+  shouldStartMembersGuidance,
   type LayoutRect,
   type TimerAdapter,
 } from '../src/lib/welcomeGuidance.ts';
+import {
+  createMemberCinematicDirector,
+  MEMBER_CINEMATIC_SEQUENCE,
+} from '../src/lib/memberCinematicDirector.ts';
+import { CLOUD_SILHOUETTE_SPEC } from '../src/components/WelcomeControls3D.tsx';
 
 function createFakeTimerHarness() {
   let nextHandle = 1;
-  const tasks = new Map<number, { callback: () => void; ms: number; cleared: boolean }>();
+  let nowMs = 0;
+  const tasks = new Map<number, { callback: () => void; ms: number; fireAt: number; cleared: boolean }>();
 
   const timers: TimerAdapter = {
     setTimeoutFn(callback, ms) {
       const id = nextHandle++;
-      tasks.set(id, { callback, ms, cleared: false });
+      tasks.set(id, { callback, ms, fireAt: nowMs + ms, cleared: false });
       return id;
     },
     clearTimeoutFn(handle) {
@@ -29,27 +42,32 @@ function createFakeTimerHarness() {
     },
   };
 
-  const activeCount = () => Array.from(tasks.values()).filter((task) => !task.cleared).length;
+  const activeTasks = () => Array.from(tasks.entries()).filter(([, task]) => !task.cleared);
+  const activeCount = () => activeTasks().length;
   const flushNext = () => {
-    for (const [id, task] of tasks.entries()) {
-      if (!task.cleared) {
-        task.cleared = true;
-        tasks.delete(id);
-        task.callback();
-        return task.ms;
+    let earliest: [number, { callback: () => void; ms: number; fireAt: number; cleared: boolean }] | null = null;
+    for (const entry of activeTasks()) {
+      if (!earliest || entry[1].fireAt < earliest[1].fireAt) {
+        earliest = entry;
       }
     }
-    return null;
+    if (!earliest) return null;
+    const [id, task] = earliest;
+    task.cleared = true;
+    tasks.delete(id);
+    nowMs = Math.max(nowMs, task.fireAt);
+    task.callback();
+    return task.ms;
   };
 
-  return { timers, tasks, activeCount, flushNext };
+  return { timers, tasks, activeCount, flushNext, getNow: () => nowMs };
 }
 
 function rect(left: number, top: number, width: number, height: number): LayoutRect {
   return { left, top, width, height, right: left + width, bottom: top + height };
 }
 
-test('guidance cloud appears strictly after 5,000 ms delay', () => {
+test('Screen 01 Welcome guidance cloud appears strictly after 5,000 ms delay', () => {
   assert.equal(WELCOME_GUIDANCE_DELAY_MS, 5000);
   const harness = createFakeTimerHarness();
   const reveals: boolean[] = [];
@@ -67,6 +85,80 @@ test('guidance cloud appears strictly after 5,000 ms delay', () => {
   assert.deepEqual(scheduler.getState(), { visible: true, dismissed: false, pending: false });
 });
 
+test('Screen 02 guidance cloud starts its 5,000 ms delay strictly after all 8 member reveals finish (no premature appearance)', () => {
+  assert.equal(MEMBERS_GUIDANCE_DELAY_MS, 5000);
+  const harness = createFakeTimerHarness();
+  const reveals: boolean[] = [];
+  let sequenceCompleteAtMs = -1;
+  let cloudRevealedAtMs = -1;
+
+  const membersScheduler = createWelcomeGuidanceScheduler(
+    (visible) => {
+      reveals.push(visible);
+      if (visible) cloudRevealedAtMs = harness.getNow();
+    },
+    MEMBERS_GUIDANCE_DELAY_MS,
+    harness.timers,
+  );
+
+  let latestComplete = false;
+  const director = createMemberCinematicDirector(
+    (snapshot) => {
+      latestComplete = snapshot.complete;
+      // Cloud timer must NEVER start before director reports complete === true
+      if (
+        shouldStartMembersGuidance({
+          view: 'public',
+          screen: 'members',
+          sequenceComplete: snapshot.complete,
+          dismissed: false,
+        })
+      ) {
+        sequenceCompleteAtMs = harness.getNow();
+        membersScheduler.start();
+      }
+    },
+    MEMBER_CINEMATIC_SEQUENCE,
+    harness.timers,
+    harness.getNow,
+  );
+
+  assert.equal(
+    shouldStartMembersGuidance({ view: 'public', screen: 'members', sequenceComplete: false, dismissed: false }),
+    false,
+  );
+  assert.equal(
+    shouldStartMembersGuidance({ view: 'dashboard', screen: 'members', sequenceComplete: true, dismissed: false }),
+    false,
+  );
+  assert.equal(
+    shouldStartMembersGuidance({ view: 'public', screen: 'welcome', sequenceComplete: true, dismissed: false }),
+    false,
+  );
+
+  director.start();
+
+  // Flush all steps/tags while sequence is still running — cloud must remain hidden and unscheduled!
+  while (!latestComplete) {
+    assert.deepEqual(reveals, []);
+    assert.deepEqual(membersScheduler.getState(), { visible: false, dismissed: false, pending: false });
+    const stepMs = harness.flushNext();
+    assert.notEqual(stepMs, null);
+  }
+
+  // Immediately upon 08 Khushi Rawani finishing, sequence is complete, cloud is NOT visible yet, and 5,000 ms timer is pending
+  assert.ok(sequenceCompleteAtMs > 0);
+  assert.deepEqual(reveals, []);
+  assert.deepEqual(membersScheduler.getState(), { visible: false, dismissed: false, pending: true });
+
+  // Fire the 5,000 ms post-completion delay
+  const cloudDelay = harness.flushNext();
+  assert.equal(cloudDelay, MEMBERS_GUIDANCE_DELAY_MS);
+  assert.deepEqual(reveals, [true]);
+  assert.equal(cloudRevealedAtMs - sequenceCompleteAtMs, 5000);
+  assert.equal(harness.activeCount(), 0);
+});
+
 test('guidance timer cancels cleanly on manual navigation or unmount cleanup', () => {
   const harness = createFakeTimerHarness();
   const reveals: boolean[] = [];
@@ -79,7 +171,7 @@ test('guidance timer cancels cleanly on manual navigation or unmount cleanup', (
   assert.equal(harness.flushNext(), null);
   assert.deepEqual(reveals, []);
 
-  // Re-entering Welcome Screen starts fresh cleanly, and manual dismiss cancels pending reveal
+  // Re-entering starts fresh cleanly, and manual dismiss cancels pending reveal
   const freshScheduler = createWelcomeGuidanceScheduler((visible) => reveals.push(visible), 5000, harness.timers);
   freshScheduler.start();
   assert.equal(harness.activeCount(), 1);
@@ -98,13 +190,14 @@ test('automatic screen switching is disabled across Welcome, Team Showcase, and 
   assert.equal(resolveNextScreenOnAction('video', 'video-ended'), 'video');
 });
 
-test('manual navigation transitions preserve strict user-initiated progression', () => {
+test('manual navigation transitions preserve strict user-initiated destinations', () => {
   assert.equal(resolveNextScreenOnAction('welcome', 'manual-meet-team'), 'members');
   assert.equal(resolveNextScreenOnAction('members', 'manual-watch-explanation'), 'video');
   assert.equal(resolveNextScreenOnAction('video', 'manual-meet-team'), 'video');
+  assert.equal(resolveNextScreenOnAction('welcome', 'manual-watch-explanation'), 'welcome');
 });
 
-test('desktop mouse and mobile touch guidance copy variants follow device capability', () => {
+test('desktop Click and mobile/touch Tap guidance messages match exact specification on both screens', () => {
   assert.equal(detectGuidanceInputMode(false, 1440), 'desktop');
   assert.equal(detectGuidanceInputMode(true, 1440), 'touch');
   assert.equal(detectGuidanceInputMode(false, 390), 'touch');
@@ -118,9 +211,19 @@ test('desktop mouse and mobile touch guidance copy variants follow device capabi
     getWelcomeGuidanceMessage('touch'),
     'Ready to explore? Tap MEET THE TEAM to continue!',
   );
+  assert.equal(
+    getMembersGuidanceMessage('desktop'),
+    'Want to explore our project? Click WATCH PROJECT EXPLANATION to continue!',
+  );
+  assert.equal(
+    getMembersGuidanceMessage('touch'),
+    'Want to explore our project? Tap WATCH PROJECT EXPLANATION to continue!',
+  );
+  assert.equal(getGuidanceMessage('welcome', 'desktop'), getWelcomeGuidanceMessage('desktop'));
+  assert.equal(getGuidanceMessage('members', 'touch'), getMembersGuidanceMessage('touch'));
 });
 
-test('activating MEET THE TEAM dismisses visible guidance permanently for that visit', () => {
+test('activating navigation button dismisses visible guidance permanently for that visit', () => {
   const harness = createFakeTimerHarness();
   const reveals: boolean[] = [];
   const scheduler = createWelcomeGuidanceScheduler((visible) => reveals.push(visible), 5000, harness.timers);
@@ -136,17 +239,21 @@ test('activating MEET THE TEAM dismisses visible guidance permanently for that v
   assert.equal(harness.activeCount(), 0);
 });
 
-test('repeated start calls cannot schedule duplicate guidance timers', () => {
+test('repeated start calls cannot schedule duplicate guidance timers or duplicate cloud reveals', () => {
   const harness = createFakeTimerHarness();
-  const scheduler = createWelcomeGuidanceScheduler(() => undefined, 5000, harness.timers);
+  const reveals: boolean[] = [];
+  const scheduler = createWelcomeGuidanceScheduler((visible) => reveals.push(visible), 5000, harness.timers);
 
   assert.equal(scheduler.start(), true);
   assert.equal(scheduler.start(), false);
   assert.equal(scheduler.start(), false);
   assert.equal(harness.activeCount(), 1);
+  harness.flushNext();
+  assert.equal(scheduler.start(), false);
+  assert.deepEqual(reveals, [true]);
 });
 
-test('responsive placement avoids overlapping 3D Solar Tracker across desktop, tablet, and mobile', () => {
+test('responsive placement avoids overlapping 3D Solar Tracker on Screen 01 and cards/tags/footer on Screen 02', () => {
   const desktop = computeGuidancePlacement({
     viewportWidth: 1440,
     viewportHeight: 900,
@@ -156,7 +263,7 @@ test('responsive placement avoids overlapping 3D Solar Tracker across desktop, t
     footerRect: rect(72, 850, 1296, 20),
   });
   assert.equal(desktop.placement, 'right');
-  assert.ok(desktop.maxWidth >= 236 && desktop.maxWidth <= 340);
+  assert.ok(desktop.maxWidth >= 250 && desktop.maxWidth <= 344);
 
   const tablet = computeGuidancePlacement({
     viewportWidth: 768,
@@ -179,6 +286,63 @@ test('responsive placement avoids overlapping 3D Solar Tracker across desktop, t
   assert.equal(mobile.placement, 'below');
   assert.equal(mobile.compact, true);
 
-  assert.equal(rectsIntersect(rect(72, 550, 290, 62), rect(720, 140, 640, 520), 12), false);
-  assert.equal(rectsIntersect(rect(18, 410, 330, 56), rect(18, 490, 354, 275), 12), false);
+  // Screen 02 desktop placement beside centered WATCH PROJECT EXPLANATION button
+  const membersDesktop = computeMembersGuidancePlacement({
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    stageRect: rect(72, 30, 1296, 840),
+    buttonRect: rect(560, 690, 320, 50),
+    cardsRect: rect(160, 240, 1120, 310),
+    footerRect: rect(72, 850, 1296, 20),
+  });
+  assert.equal(membersDesktop.placement, 'right');
+  assert.ok(membersDesktop.maxWidth >= 274 && membersDesktop.maxWidth <= 346);
+
+  // Screen 02 tablet (768), mobile (390), and narrow mobile (360) stack cleanly below CTA
+  for (const width of [768, 390, 360]) {
+    const membersNarrow = computeMembersGuidancePlacement({
+      viewportWidth: width,
+      viewportHeight: 844,
+      stageRect: rect(18, 20, width - 36, 780),
+      buttonRect: rect(36, 600, Math.min(310, width - 72), 46),
+      cardsRect: rect(18, 180, width - 36, 360),
+      footerRect: rect(18, 790, width - 36, 20),
+    });
+    assert.equal(membersNarrow.placement, 'below');
+  }
+
+  assert.equal(rectsIntersect(rect(72, 550, 290, 120), rect(720, 140, 640, 520), 12), false);
+  assert.equal(rectsIntersect(rect(18, 410, 330, 108), rect(18, 540, 354, 275), 12), false);
 });
+
+test('genuine fluffy multi-lobe cumulus cloud silhouette and shared button/cloud components stay wired cleanly', () => {
+  assert.equal(CLOUD_SILHOUETTE_SPEC.lobeCount, 6);
+  const cubicSegments = CLOUD_SILHOUETTE_SPEC.outerPath.match(/\bC\b/g) ?? [];
+  assert.ok(cubicSegments.length >= 9, 'expected continuous multi-lobe cubic cumulus curve path');
+  assert.ok(CLOUD_SILHOUETTE_SPEC.rimHighlightPaths.leftDome.length > 0);
+  assert.ok(CLOUD_SILHOUETTE_SPEC.rimHighlightPaths.crownDome.length > 0);
+  assert.ok(CLOUD_SILHOUETTE_SPEC.rimHighlightPaths.solarCrest.length > 0);
+
+  const controlsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/WelcomeControls3D.tsx'), 'utf8');
+  const appSource = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
+  const cssSource = fs.readFileSync(path.join(process.cwd(), 'src/styles.css'), 'utf8');
+
+  // Shared 3D button component powers both Screen 01 & Screen 02 buttons cleanly
+  assert.ok(controlsSource.includes('export function SolarNavigationButton3D('));
+  assert.ok(controlsSource.includes('export function WelcomeTeamButton3D('));
+  assert.ok(controlsSource.includes('export function WatchExplanationButton3D('));
+  assert.equal(controlsSource.match(/className=\{`intro-continue solar-nav-3d-btn/g)?.length, 1);
+
+  // Shared fluffy 3D cloud component renders on both Screen 01 & Screen 02; old rounded-rect box class removed
+  assert.ok(controlsSource.includes('export function FloatingCloudGuidance3D('));
+  assert.equal(controlsSource.includes('guidance-cloud-glass'), false);
+  assert.equal(cssSource.includes('.guidance-cloud-glass'), false);
+  assert.ok(appSource.includes('<FloatingCloudGuidance3D\n                screenVariant="welcome"') || appSource.includes('screenVariant="welcome"'));
+  assert.ok(appSource.includes('screenVariant="members"'));
+
+  // Reduced-motion preserves 5s timing while rendering static non-floating clouds & static 3D buttons
+  assert.ok(cssSource.includes('.cloud-guidance-float'));
+  assert.match(cssSource, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.cloud-guidance-float[\s\S]*?animation:none!important/);
+  assert.match(cssSource, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.solar-nav-3d-btn[\s\S]*?transform:none!important/);
+});
+

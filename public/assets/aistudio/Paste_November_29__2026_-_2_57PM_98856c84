@@ -1,0 +1,817 @@
+PHYSICS DIGITAL HUB V2.0
+
+STAGE 2 — FINAL REFINEMENT
+
+REALISTIC 3D CLOUD GUIDANCE + PREMIUM UNIFIED NAVIGATION CONTROLS
+
+PROJECT: DUAL AXIS SOLAR TRACKER — 3D WORKING MODEL
+
+You are continuing development of the existing PHYSICS DIGITAL HUB website.
+
+The completed website already contains:
+
+- Stage 1: Premium 3D Welcome Screen and Dual Axis Solar Tracker.
+- Stage 2: Premium Cinematic 3D Team Showcase.
+- Refinement 1: Premium 3D Member Identity Upgrade.
+- Refinement 2: Manual Navigation and Interactive 3D Welcome Experience.
+- Refinement 3: Blockbuster Sequential Cinematic Member Reveal Experience.
+- Refinement 3 Scrolling Enhancement: Cinematic Auto-Follow Scrolling.
+- Refinement 4: Aman Alam Signature Blockbuster Reveal — THE ARCHITECT OF LIGHT.
+
+Your current assignment is to implement THREE closely related improvements.
+
+IMPROVEMENT 1: Introduce a second floating 3D guidance cloud on Screen 02, appearing five seconds after all eight cinematic member introductions have completed.
+
+IMPROVEMENT 2: Upgrade the Screen 02 WATCH PROJECT EXPLANATION button so it looks exactly like the improved Screen 01 MEET THE TEAM button.
+
+IMPROVEMENT 3: Redesign the guidance cloud on BOTH Screen 01 and Screen 02 from the existing rounded-rectangular shape into an actual beautiful, fluffy, three-dimensional cloud silhouette resembling:
+
+☁️☁️☁️
+
+This is an incremental refinement of the existing website.
+
+Do not rebuild the project or replace completed implementations.
+
+The objective is to create a consistent, premium, memorable interactive experience across both public screens.
+
+---
+
+1. INSPECT THE EXISTING IMPLEMENTATION FIRST
+
+Before modifying files, inspect:
+
+- "src/App.tsx"
+- "src/styles.css"
+- "src/components/WelcomeControls3D.tsx"
+- "src/components/TeamShowcase3D.tsx"
+- "src/lib/welcomeGuidance.ts"
+- "src/lib/memberCinematicDirector.ts"
+- "src/lib/cinematicScrollDirector.ts"
+- "src/lib/amanArchitectSpec.ts"
+- "src/components/AmanArchitectReveal.tsx"
+- Existing MEET THE TEAM button implementation.
+- Existing Welcome Screen guidance-cloud implementation.
+- Current Team Showcase reveal lifecycle and completion event.
+- Existing manual navigation behavior.
+- "scripts/verify-project.mjs".
+- Relevant unit tests.
+
+Understand the actual structure of the existing button and cloud before designing replacements.
+
+Identify how the Welcome Screen cloud timer is scheduled, cancelled and dismissed.
+
+Identify the precise event indicating that member 08 — Khushi Rawani — has completed its cinematic introduction and all eight cards have settled.
+
+Do not assume that a fixed elapsed time after entering Screen 02 is the same as cinematic sequence completion.
+
+The Screen 02 cloud timer MUST depend on actual completion of the existing cinematic director.
+
+Create a recoverable checkpoint of the entire current implementation before modifying any files.
+
+The workspace may not have a Git repository. Do not initialize Git, change branches or modify remote repositories without explicit authorization.
+
+Do not begin implementation until inspection and checkpoint creation are complete.
+
+2. IMPROVEMENT 1 — ADD A FLOATING 3D GUIDANCE CLOUD TO SCREEN 02
+
+The Team Showcase currently has eight sequential cinematic member introductions.
+
+After the complete sequence finishes, introduce a beautiful cloud-shaped guidance element near the existing WATCH PROJECT EXPLANATION button.
+
+EXACT TIMING REQUIREMENT
+
+The timing is extremely important.
+
+The correct sequence must be:
+
+1. Screen 02 becomes visible.
+2. The cinematic director introduces Aman Alam.
+3. The remaining seven members are introduced sequentially.
+4. Khushi Rawani's cinematic reveal completes.
+5. All eight completed identity cards remain visible.
+6. The cinematic director reports that the complete sequence has finished.
+7. Start a new five-second timer.
+8. After exactly 5,000 milliseconds, reveal the Screen 02 floating 3D cloud.
+9. The cloud displays a navigation instruction.
+10. The viewer remains on Screen 02 until manually activating WATCH PROJECT EXPLANATION.
+
+The five-second delay MUST begin after the cinematic sequence has actually completed, not when Screen 02 first opens and not when Khushi's reveal merely begins.
+
+Use the existing "createMemberCinematicDirector" completion lifecycle or an appropriate existing completion signal.
+
+Do not create a competing cinematic director or an independent approximation of the reveal duration.
+
+The cloud timer is a visual-only timer. It must never automatically navigate to Screen 03.
+
+SCREEN 02 MESSAGE
+
+For desktop and mouse users:
+
+"Want to explore our project? Click WATCH PROJECT EXPLANATION to continue!"
+
+For touch/mobile users:
+
+"Want to explore our project? Tap WATCH PROJECT EXPLANATION to continue!"
+
+Use beautiful typographic hierarchy so the complete message is easy to read inside the cloud silhouette.
+
+The text must not become excessively small on mobile.
+
+SCREEN 02 CLOUD BEHAVIOUR
+
+- The cloud appears only after the complete eight-member reveal and the additional five-second delay.
+- It appears only once during the current Screen 02 visit.
+- If the viewer activates WATCH PROJECT EXPLANATION before the cloud appears, cancel its pending timer.
+- If the viewer activates the button after the cloud appears, dismiss the cloud immediately.
+- Leaving Screen 02 must clean up the timer and event listeners.
+- Do not show a stale cloud on a later visit because of an old timer.
+- Do not duplicate the cloud.
+- Do not restart the member reveal sequence to display the cloud.
+- Do not change any cinematic member animation or the auto-follow scrolling sequence.
+
+The entire Team Showcase must remain stable and manually controlled.
+
+---
+
+3. IMPROVEMENT 2 — MAKE WATCH PROJECT EXPLANATION IDENTICAL TO MEET THE TEAM
+
+This is a strict visual-consistency requirement.
+
+The existing Screen 01 MEET THE TEAM button has already been upgraded to a premium multi-layer 3D control.
+
+The Screen 02 WATCH PROJECT EXPLANATION button must look EXACTLY like that improved button.
+
+Do not create a second button design that merely resembles it.
+
+Reuse the existing WelcomeTeamButton3D implementation or extract its reusable structure into a shared component.
+
+Recommended approach:
+
+Reuse a common 3D navigation button component, passing different text, accessible description and navigation callbacks.
+
+The two buttons must share the same:
+
+- 3D architectural construction.
+- Metallic outer chassis.
+- Extruded backing layers.
+- Chamfered metallic rim.
+- Recessed brushed surface.
+- Specular light-sweep treatment.
+- Corner precision-reticle details.
+- Solar-inspired icon treatment.
+- Dimensional arrow.
+- Typography and spacing.
+- Default state.
+- Hover animation.
+- Active mechanical press animation.
+- Keyboard focus treatment.
+- Motion reduction behavior.
+- Transition timing and easing.
+- Responsive proportions.
+
+The only intended differences are:
+
+Property| Screen 01| Screen 02
+Label| MEET THE TEAM| WATCH PROJECT EXPLANATION
+Destination| Screen 02| Screen 03
+Accessible description| Team Showcase navigation| Project explanation navigation
+
+The Screen 02 button must not become visually weaker or more basic because its label is longer.
+
+Adjust internal spacing and typography intelligently while preserving the shared design.
+
+It must remain readable and must not overflow on mobile.
+
+BUTTON INTERACTIONS
+
+Preserve the existing premium interactions:
+
+Default
+
+- Dimensional metallic construction.
+- Elegant blue-and-gold illumination.
+
+Hover
+
+- Controlled lift and edge reflections.
+- Refined metallic highlights.
+
+Pressed
+
+- Physical mechanical press response.
+- Appropriate depth movement.
+
+Keyboard focus
+
+- Clear accessible focus indication.
+
+Activation
+
+- Immediately dismiss the Screen 02 guidance cloud.
+- Prevent accidental repeated navigation during the transition.
+- Manually navigate to Screen 03.
+
+Do not modify the Vimeo player or any Screen 03 functionality.
+
+Do not change the existing MEET THE TEAM button's functionality while sharing its visual implementation.
+
+---
+
+4. IMPROVEMENT 3 — REDESIGN BOTH GUIDANCE CLOUDS AS REAL FLUFFY 3D CLOUDS
+
+THIS IS THE CENTRAL VISUAL DESIGN CHANGE.
+
+The current guidance cloud has a rounded-rectangular or curved-rectangular panel appearance.
+
+That design must be replaced.
+
+I do NOT want:
+
+- A rounded rectangle.
+- A capsule.
+- A curved rectangular tooltip.
+- A conventional speech bubble.
+- A rectangular glass information panel with cloud decorations attached to its corners.
+
+I want a visually recognizable, actual cloud silhouette.
+
+Reference concept:
+
+☁️
+
+Think of a beautiful, soft cumulus cloud with multiple smooth, overlapping rounded lobes forming its recognizable fluffy outer silhouette.
+
+The result should immediately look like a cloud, even without reading its message.
+
+A. ACTUAL CLOUD SHAPE
+
+Construct a genuine cloud silhouette using an appropriate lightweight visual technique.
+
+Possible techniques:
+
+- SVG cloud silhouette.
+- Carefully designed overlapping cloud lobes.
+- CSS 3D layered cloud geometry.
+- SVG filters and layered highlights.
+- A combination of these techniques.
+
+The cloud must have:
+
+- Multiple softly rounded upper lobes.
+- Natural variations in lobe size.
+- Smooth transitions between adjoining lobes.
+- A softly curved underside.
+- A recognizable cloud outline.
+- Visible dimensional thickness.
+- A cohesive overall silhouette.
+
+Do not simply round the corners of a rectangular element.
+
+Avoid excessively perfect circles or an obvious collection of unrelated circles.
+
+The components should merge visually into one continuous, beautiful cloud shape.
+
+The resulting outer contour must be smooth and natural.
+
+B. PREMIUM 3D MATERIAL AND LIGHTING
+
+The cloud should feel soft, luminous, translucent and dimensional.
+
+Recommended visual identity:
+
+Soft Pearl White + Silver + Misty Electric Blue + Subtle Solar Gold
+
+Use:
+
+- Translucent white and silver surfaces.
+- Soft blue reflections.
+- Delicate gold highlights.
+- Volumetric-looking illumination.
+- Gentle inner shading.
+- Subtle dimensional depth.
+- Soft atmospheric shadows.
+- Carefully controlled specular reflections.
+- Smooth highlights along selected cloud lobes.
+
+The cloud must look like a premium three-dimensional object floating within the website.
+
+The design should be recognizably fluffy and cloud-like, not a hard-edged sci-fi control panel.
+
+Use restrained lighting rather than excessive neon.
+
+C. THREE-DIMENSIONAL CONSTRUCTION
+
+Where technically appropriate, create multiple visual layers:
+
+1. A soft dimensional rear cloud silhouette.
+2. A translucent primary cloud body.
+3. Carefully layered lobe highlights.
+4. Subtle internal shading.
+5. A gentle underside shadow.
+6. Delicate blue-and-gold reflected illumination.
+7. A soft depth layer that gives the cloud volume.
+
+The central text area should remain sufficiently calm and visually clean.
+
+Do not allow decorative elements or highlights to interfere with reading the message.
+
+D. FLUFFY FLOATING ANIMATION
+
+Give the complete cloud a gentle, beautiful floating motion.
+
+It should feel like a soft cloud naturally suspended in the air.
+
+Suggested effects:
+
+- Small vertical floating movement.
+- Gentle dimensional depth movement.
+- Very subtle lobe-level light changes.
+- Soft appearance animation.
+- Controlled atmospheric illumination.
+
+Avoid:
+
+- Excessive bouncing.
+- Rapid rotation.
+- Fast movement.
+- Flashing.
+- Constant dramatic scaling.
+- Distracting particle explosions.
+
+The cloud should remain visually stable enough to read comfortably.
+
+---
+
+5. CLOUD TEXT AND TYPOGRAPHY
+
+The messages must appear inside the central body of the cloud.
+
+The lettering should remain high contrast against the soft cloud material.
+
+Use a refined dark-navy or graphite typography treatment, with carefully controlled blue or gold accents.
+
+The message must:
+
+- Be correctly spelled.
+- Be centre-aligned.
+- Have comfortable internal spacing.
+- Fit within the cloud's natural body.
+- Preserve readable line lengths.
+- Avoid extending into narrow lobes.
+- Remain readable on smaller displays.
+
+Do not force an excessively long single-line message.
+
+Use intentional line breaks and responsive typography.
+
+The cloud must be large enough for the entire instruction to appear comfortably.
+
+If the screen is narrow, scale the cloud and its typography intelligently.
+
+Never sacrifice readability just to preserve a particular cloud size.
+
+---
+
+6. REUSE THE SAME CLOUD DESIGN LANGUAGE ON BOTH SCREENS
+
+The redesigned cloud must appear on:
+
+SCREEN 01 — WELCOME
+
+Existing message:
+
+Desktop:
+
+"Ready to explore? Click MEET THE TEAM to continue!"
+
+Touch/mobile:
+
+"Ready to explore? Tap MEET THE TEAM to continue!"
+
+Preserve its current timing:
+
+- Five seconds after Screen 01 becomes visible.
+- Visual-only timer.
+- No automatic navigation.
+- Cancel immediately when MEET THE TEAM is activated.
+- Existing dismissal behavior must remain correct.
+
+SCREEN 02 — TEAM SHOWCASE
+
+New message:
+
+Desktop:
+
+"Want to explore our project? Click WATCH PROJECT EXPLANATION to continue!"
+
+Touch/mobile:
+
+"Want to explore our project? Tap WATCH PROJECT EXPLANATION to continue!"
+
+Timing:
+
+- Wait for all eight cinematic reveals to finish.
+- Wait an additional 5,000 milliseconds.
+- Display the cloud.
+
+Both screens must use the same underlying cloud design component and visual treatment.
+
+The differences should be limited to message content, responsive position, visibility conditions and timer lifecycle.
+
+Do not develop two unrelated cloud implementations.
+
+Suggested shared component name:
+
+"FloatingCloudGuidance3D"
+
+You may choose another name if it better fits the existing architecture.
+
+Reuse the existing "welcomeGuidance.ts" scheduling logic where practical, and extend it carefully rather than creating duplicate or competing timer systems.
+
+---
+
+7. EXTREMELY IMPORTANT — CLOUD PLACEMENT MUST NOT OBSCURE IMPORTANT CONTENT
+
+The cloud must enhance the page without covering anything important.
+
+It must never overlap:
+
+Screen 01
+
+- The 3D Solar Tracker.
+- The solar panels, including the third/lower panel.
+- The Sun orb.
+- The Sun halo.
+- The solar trajectory.
+- The Welcome message.
+- The main heading.
+- Essential project branding.
+- The MEET THE TEAM button.
+- Important navigation or footer elements.
+
+Screen 02
+
+- Any member identity card.
+- Any member's name.
+- All three floating designation tags.
+- The completed cinematic member grid.
+- Important Team Showcase headings.
+- The WATCH PROJECT EXPLANATION button.
+- Essential navigation or footer elements.
+
+Cloud placement must be responsive and layout-aware.
+
+Do not place the cloud at an arbitrary absolute coordinate.
+
+DESKTOP
+
+Use genuine available negative space.
+
+For Screen 01, prefer an available space close to MEET THE TEAM without covering the Solar Tracker or Welcome message.
+
+For Screen 02, position the cloud near WATCH PROJECT EXPLANATION while maintaining a clear distance from the member cards and designations.
+
+TABLET
+
+Recalculate the available space based on the actual rendered layout.
+
+Do not reuse desktop positioning blindly.
+
+MOBILE
+
+Use a smaller but readable cloud.
+
+Prefer a reserved space below or near the relevant navigation button if available.
+
+Do not place the cloud over the Solar Tracker or Team Showcase cards simply because the screen is narrow.
+
+The cloud must remain fully visible, and the button must remain easy to activate.
+
+LAYOUT-AWARE COLLISION PREVENTION
+
+Use a combination of:
+
+- Actual element bounding rectangles.
+- "getBoundingClientRect()" where useful.
+- "ResizeObserver".
+- Responsive layout measurements.
+- Reserved in-flow cloud space.
+- Safe-area calculations where appropriate.
+- Appropriate viewport boundaries.
+
+Verify that the cloud bounding rectangle does not intersect protected-content bounding rectangles.
+
+Do not use only hardcoded coordinates.
+
+If space is insufficient:
+
+1. Reduce cloud dimensions carefully.
+2. Adjust reserved layout space.
+3. Reposition within available negative space.
+4. Preserve message readability.
+5. Prioritize the original content and navigation button.
+
+Do not allow the cloud to cover important content simply to maintain a floating appearance.
+
+---
+
+8. CLOUD ENTRANCE AND DISMISSAL
+
+Both clouds should use the same polished entrance and dismissal language.
+
+When revealed:
+
+1. The cloud softly emerges into view.
+2. Its fluffy silhouette becomes clear.
+3. Subtle pearl-white and blue highlights appear.
+4. Soft dimensional depth becomes visible.
+5. The message is immediately readable.
+6. Gentle floating motion begins.
+
+When the corresponding navigation button is activated:
+
+- Dismiss the cloud immediately.
+- Cancel outstanding timer callbacks.
+- Prevent duplicate activation.
+- Clean up any observers or listeners associated with the cloud.
+- Navigate using the existing manual screen-navigation logic.
+
+The cloud itself is decorative guidance.
+
+It must not be required for navigation.
+
+The navigation button must remain fully functional even when the cloud has not yet appeared or has been dismissed.
+
+---
+
+9. ACCESSIBILITY AND REDUCED MOTION
+
+Respect:
+
+"prefers-reduced-motion: reduce"
+
+When reduced motion is enabled:
+
+- Preserve the existing five-second appearance timing.
+- Disable the continuous floating animation.
+- Disable excessive entrance movement.
+- Display a stable, immediately readable cloud silhouette when its timer completes.
+- Keep the cloud's dimensional styling through static rendering.
+- Preserve button functionality.
+- Preserve keyboard accessibility.
+
+The cloud must not steal keyboard focus.
+
+Use suitable accessible semantic markup.
+
+The cloud should be exposed as a concise non-interactive informational note, without making decorative visual elements individually accessible.
+
+The underlying navigation buttons must remain independently accessible.
+
+For screen readers, ensure the cloud's message is announced appropriately when it appears, without repeatedly announcing it due to visual updates.
+
+---
+
+10. PERFORMANCE AND IMPLEMENTATION QUALITY
+
+The solution must work smoothly on ordinary Android smartphones, tablets and desktop computers.
+
+Requirements:
+
+- No unnecessary heavy 3D rendering system.
+- Do not add paid services.
+- Do not use remote assets that can fail to load.
+- Prefer inline SVG and CSS for the cloud where practical.
+- Use GPU-friendly transforms and opacity for animations.
+- Avoid excessive blur filters on low-end mobile devices.
+- Respect reduced motion.
+- Pause or suspend unnecessary animation when the relevant screen is hidden.
+- Clean up timers, observers and listeners.
+- Avoid memory leaks.
+- Avoid duplicate component rendering.
+
+Do not add heavyweight libraries merely to create the cloud silhouette.
+
+The cloud must render reliably even if WebGL is unavailable.
+
+---
+
+11. STRICT PRESERVATION OF THE EXISTING WEBSITE
+
+This is a focused visual and interaction refinement.
+
+Preserve:
+
+Stage 1 — Welcome Screen
+
+- Complete 3D Dual Axis Solar Tracker.
+- "SolarTracker3D.tsx".
+- "solarKinematics.ts".
+- Existing SVG fallback.
+- Existing Welcome content and branding.
+- Existing MEET THE TEAM navigation behavior.
+- Existing manual-only navigation.
+- Five-second Welcome cloud appearance timing.
+
+Only redesign the cloud silhouette and its implementation where necessary.
+
+Stage 2 — Team Showcase
+
+- Exact eight-member order.
+- Aman Alam — TECH LEADER.
+- Abhirup Baru — PROJECT LEADER.
+- Anik Ghosh — TECH LEADER.
+- Existing flagship and standard identity cards.
+- All three floating designation tags.
+- Eight individual cinematic reveal concepts.
+- The Architect of Light reveal for Aman.
+- Existing cinematic auto-follow scrolling.
+- Existing manual-only navigation.
+
+Do not change member reveal timing, choreography, member designs, scroll logic or sequence order.
+
+Only connect the new Screen 02 guidance-cloud timer to the actual completion event of the existing cinematic director.
+
+Screen 03
+
+Preserve:
+
+- Vimeo playback.
+- Video controls.
+- MP4 download.
+- Likes and comments.
+- Existing fallback and emergency links.
+- Existing player presentation.
+
+Do not modify the video player.
+
+Private features and backend
+
+Preserve:
+
+- Administrator Dashboard.
+- Member portals.
+- Authentication.
+- Roles and permissions.
+- Supabase schema and migrations.
+- RLS policies.
+- Supabase Edge Functions.
+- Existing member accounts.
+- Export and backup features.
+- Production configuration.
+
+Do not implement Stage 3, Stage 4 or Phase 4.
+
+Do not modify "scripts/verify-project.mjs" in a way that weakens existing checks.
+
+---
+
+12. TESTING AND VERIFICATION
+
+Create or extend focused unit tests for:
+
+1. Real cloud-shape structure or component variant.
+2. Welcome Screen cloud appearance after five seconds.
+3. Screen 02 cloud appearance only after the complete cinematic sequence plus 5,000 milliseconds.
+4. No premature Screen 02 cloud appearance.
+5. Correct desktop "Click" wording.
+6. Correct touch/mobile "Tap" wording.
+7. Correct text for each screen.
+8. Cloud dismissal on button activation.
+9. Pending timer cancellation.
+10. No duplicate cloud instances.
+11. Cleanup on screen navigation and unmount.
+12. Responsive placement and collision prevention.
+13. Identical button visual implementation on both screens.
+14. Button navigation destinations.
+15. Reduced-motion behavior.
+16. No automatic screen switching.
+
+For Screen 02 timing, explicitly test that finishing the cinematic sequence starts the five-second delay.
+
+Do not test only a hardcoded elapsed time from the moment Screen 02 becomes visible.
+
+Use Playwright or the available headless Chromium environment.
+
+Test these viewports:
+
+- Desktop: 1440 × 900.
+- Tablet: 768 × 1024.
+- Mobile: 390 × 844.
+- Narrow mobile: 360 × 780.
+
+SCREEN 01 TESTS
+
+Verify:
+
+- The existing cloud appears after five seconds.
+- The new silhouette is genuinely fluffy and cloud-shaped.
+- The MEET THE TEAM button looks unchanged and remains functional.
+- The cloud does not cover the Solar Tracker.
+- The cloud does not cover the third/lower panel.
+- The cloud does not cover the Sun or Welcome message.
+- The cloud does not cover the button.
+- There is zero horizontal overflow.
+
+SCREEN 02 TESTS
+
+Verify:
+
+- All eight members finish their cinematic introductions.
+- The eight cards remain visible.
+- The additional five-second delay begins after actual sequence completion.
+- The cloud appears at the correct time.
+- The cloud has the same fluffy silhouette as Screen 01.
+- The message is correct.
+- The floating tags remain visible.
+- The member cards and names are not obscured.
+- The navigation button is not obscured.
+- There is zero horizontal overflow.
+
+BUTTON CONSISTENCY TESTS
+
+Verify:
+
+- Both buttons use the same shared component or exact shared styling system.
+- Their chassis, typography, extrusion and lighting match.
+- Their hover states match.
+- Their pressed states match.
+- Their keyboard focus states are accessible.
+- Their navigation destinations remain different and correct.
+- The longer Screen 02 label fits comfortably at all viewports.
+
+REDUCED-MOTION TESTS
+
+Verify:
+
+- Both clouds retain their correct timing.
+- Both clouds display as static fluffy shapes.
+- No continuous floating animation occurs.
+- Both buttons remain functional.
+- All important content remains visible.
+
+Inspect actual browser screenshots and bounding rectangles, not only computed CSS values.
+
+---
+
+13. FINAL VERIFICATION COMMANDS
+
+After implementation, run:
+
+1. "npm run verify"
+2. "npm run typecheck"
+3. "npm run build"
+4. "npm run lint"
+
+Run all relevant existing and newly created tests.
+
+If a test fails, investigate and fix the actual problem.
+
+Do not bypass validation or weaken existing verification.
+
+---
+
+14. FINAL IMPLEMENTATION REPORT
+
+After completing all three improvements, provide:
+
+1. Files modified and created.
+2. Details of the new cloud-shaped 3D construction.
+3. How the rounded-rectangular cloud was replaced.
+4. How the same cloud component is shared between both screens.
+5. Screen 01 cloud timing and dismissal results.
+6. Screen 02 cinematic-completion-plus-five-second timing results.
+7. Desktop, tablet and mobile cloud placement results.
+8. Collision-prevention results for all protected elements.
+9. Details of the shared 3D navigation button implementation.
+10. Proof that the two buttons have identical visual construction.
+11. Desktop and mobile browser screenshots or inspection results.
+12. Reduced-motion results.
+13. All unit-test results.
+14. All project verification command results.
+15. Confirmation that Stage 1, Stage 2 cinematic systems and Screen 03 remain intact.
+16. Any remaining limitations or known issues.
+
+Do not proceed to Stage 3, Stage 4 or Phase 4.
+
+Stop after implementing these three improvements and wait for my review and explicit approval.
+
+---
+
+FINAL CREATIVE EXPECTATION
+
+The final result must look and feel significantly more beautiful than the existing curved rectangular guidance panel.
+
+I want a genuine fluffy 3D cloud silhouette, visually recognizable as ☁️, with premium pearl-white and silver surfaces, elegant blue-and-gold illumination, soft depth and gentle floating animation.
+
+Both public screens must share the same cloud identity.
+
+The Screen 01 cloud must retain its existing five-second timing.
+
+The Screen 02 cloud must appear only after all eight cinematic introductions finish, followed by another five seconds.
+
+The WATCH PROJECT EXPLANATION button must look exactly like the MEET THE TEAM button, using the same shared 3D component and interaction design.
+
+Above everything else, preserve the visibility of the Solar Tracker, Sun, Welcome message, every member card, all leadership tags and both navigation buttons.
+
+Implement ONLY these three improvements. Preserve the completed project, verify everything thoroughly and stop for my approval.
