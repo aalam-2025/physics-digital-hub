@@ -20,14 +20,10 @@ import {
   WatchExplanationButton3D,
   WelcomeTeamButton3D,
 } from './components/WelcomeControls3D';
-import { env, isDemoMode } from './lib/config';
+import { isDemoMode } from './lib/config';
 import { canAccessProjectVideoManager } from './lib/projectVideoValidation';
 import type { PublishedProjectVideo } from './lib/projectVideoUpload';
-import {
-  parseEmergencyVideoConfig,
-  sanitizeHttpsVideoUrl,
-  type EmergencyVideoConfig,
-} from './lib/videoSource';
+import { resolveProjectVideoState } from './lib/videoSource';
 import {
   createCinematicScrollDirector,
   type CinematicScrollDirector,
@@ -124,16 +120,6 @@ function getBrowserId(): string {
   }
 }
 
-async function readEmergencyVideoConfig(): Promise<EmergencyVideoConfig> {
-  try {
-    const response = await fetch('/emergency-links.json', { cache: 'no-store' });
-    if (!response.ok) return { videoUrl: '', mp4DownloadUrl: '' };
-    const data = await response.json();
-    return parseEmergencyVideoConfig(data);
-  } catch {
-    return { videoUrl: '', mp4DownloadUrl: '' };
-  }
-}
 
 function readDemoComments(): CommentItem[] {
   try {
@@ -483,7 +469,7 @@ function App() {
   const [authError, setAuthError] = useState('');
   const [toast, setToast] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
-  const [downloadUrl, setDownloadUrl] = useState(() => sanitizeHttpsVideoUrl(env.initialDownloadUrl));
+  const [downloadUrl, setDownloadUrl] = useState('');
   const [comments, setComments] = useState<CommentItem[]>(isDemoMode ? readDemoComments() : []);
   const [commentText, setCommentText] = useState('');
   const [commentsError, setCommentsError] = useState('');
@@ -789,13 +775,9 @@ function App() {
     if (view !== 'public' || screen !== 'video') return;
     let cancelled = false;
     const load = async () => {
-      // This same-origin static file is independent of Supabase. It supplies a video
-      // fallback for first-time visitors when the database or Edge Functions are down.
-      const fallback = await readEmergencyVideoConfig();
-      if (cancelled) return;
-      if (fallback.videoUrl) setVideoUrl(fallback.videoUrl);
-      if (fallback.mp4DownloadUrl) setDownloadUrl(fallback.mp4DownloadUrl);
       if (isDemoMode) {
+        setVideoUrl('');
+        setDownloadUrl('');
         setComments(readDemoComments());
         setLiked(safeStorageGet(localStorage, DEMO_LIKE_KEY) === 'true');
         return;
@@ -805,20 +787,18 @@ function App() {
           video_url?: string; mp4_url?: string; likes?: number; has_liked?: boolean; comments?: CommentItem[];
         }>({ action: 'config', browser_id: getBrowserId() });
         if (cancelled) return;
-        const safeVideoUrl = sanitizeHttpsVideoUrl(result.video_url);
-        const safeMp4Url = sanitizeHttpsVideoUrl(result.mp4_url);
-        setVideoUrl(safeVideoUrl || fallback.videoUrl || '');
-        setDownloadUrl(
-          safeMp4Url ||
-            fallback.mp4DownloadUrl ||
-            sanitizeHttpsVideoUrl(env.initialDownloadUrl) ||
-            '',
-        );
+        const resolvedVideo = resolveProjectVideoState({
+          playbackUrl: result.video_url ?? '',
+          downloadUrl: result.mp4_url ?? result.video_url ?? '',
+          title: 'Dual Axis Solar Tracker project video',
+        });
+        setVideoUrl(resolvedVideo.safePlaybackUrl);
+        setDownloadUrl(resolvedVideo.safeDownloadUrl);
         setLikeCount(result.likes ?? 0);
         setLiked(Boolean(result.has_liked));
         setComments(result.comments ?? []);
       } catch {
-        if (!cancelled) setCommentsError('Community features are temporarily unavailable. The video can still be watched.');
+        if (!cancelled) setCommentsError('Community features are temporarily unavailable. Please retry in a moment.');
       }
     };
     void load();
@@ -1111,12 +1091,13 @@ function App() {
                 setDashboard((current) =>
                   current ? { ...current, active_video: nextVideo } : current,
                 );
-                setVideoUrl(nextVideo?.playback_url ?? '');
-                setDownloadUrl(
-                  nextVideo?.playback_url ||
-                    sanitizeHttpsVideoUrl(env.initialDownloadUrl) ||
-                    '',
-                );
+                const resolvedVideo = resolveProjectVideoState({
+                  playbackUrl: nextVideo?.playback_url ?? '',
+                  downloadUrl: nextVideo?.playback_url ?? '',
+                  title: 'Dual Axis Solar Tracker project video',
+                });
+                setVideoUrl(resolvedVideo.safePlaybackUrl);
+                setDownloadUrl(resolvedVideo.safeDownloadUrl);
               }}
               onNotify={showToast}
             />

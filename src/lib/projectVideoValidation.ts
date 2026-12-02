@@ -1,6 +1,6 @@
 export const MAX_PROJECT_VIDEO_BYTES = 45 * 1024 * 1024;
 export const ABSOLUTE_REJECT_BYTES = 50 * 1024 * 1024;
-export const ACCEPTED_VIDEO_INPUT_ATTR = 'video/mp4,.mp4';
+export const ACCEPTED_VIDEO_INPUT_ATTR = 'video/mp4,video/x-m4v,.mp4';
 export const SOLE_ADMIN_DISPLAY_NAME = 'Aman Alam';
 
 const ALLOWED_MP4_MIME_TYPES = new Set([
@@ -241,8 +241,13 @@ export function validateMp4DescriptorAndHeader(
     };
   }
 
-  // Require either explicit video/mp4 MIME (for extensionless mobile content URIs) or .mp4 filename.
-  if (!isMp4Extension && normalizedMime !== 'video/mp4' && normalizedMime !== 'video/x-m4v') {
+  // Require either a compatible MP4/mobile MIME (for extensionless content URIs) or .mp4 filename.
+  if (
+    !isMp4Extension &&
+    normalizedMime !== 'video/mp4' &&
+    normalizedMime !== 'video/x-m4v' &&
+    normalizedMime !== 'application/octet-stream'
+  ) {
     return {
       valid: false,
       code: 'unsupported-type',
@@ -261,13 +266,19 @@ export function validateMp4DescriptorAndHeader(
     };
   }
 
+  const normalizedName = !trimmedName
+    ? 'project-video.mp4'
+    : isMp4Extension
+      ? trimmedName
+      : `${trimmedName.replace(/\.+$/, '') || 'project-video'}.mp4`;
+
   return {
     valid: true,
-    name: trimmedName || 'project-video.mp4',
+    name: normalizedName,
     sizeBytes: size,
     sizeLabel: formatFileSize(size),
     majorBrand: headerCheck.majorBrand ?? 'isom',
-    mimeType: normalizedMime === 'video/mp4' || normalizedMime === 'video/x-m4v' ? normalizedMime : 'video/mp4',
+    mimeType: 'video/mp4',
   };
 }
 

@@ -1,5 +1,5 @@
 import { enforceLimit, getAdminClient, identifierHash, jsonResponse } from '../_shared/server.ts';
-import { PROJECT_VIDEOS_BUCKET } from '../_shared/videoStorage.ts';
+import { resolvePublicStorageVideoConfig } from '../_shared/videoStorage.ts';
 
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' } });
@@ -16,26 +16,16 @@ Deno.serve(async (request: Request) => {
       const browserHash = browserId ? await identifierHash(browserId) : '';
       await admin.from('comments').delete().lte('expires_at', new Date().toISOString());
       const [{ data: settings }, { count: likes }, { data: likeRow }, { data: comments }] = await Promise.all([
-        admin.from('site_settings').select('active_mp4_url,active_video_path,active_video_name,active_video_size_bytes,active_video_updated_at').eq('id', 1).maybeSingle(),
+        admin.from('site_settings').select('active_video_path,active_video_name,active_video_size_bytes,active_video_updated_at').eq('id', 1).maybeSingle(),
         admin.from('likes').select('visitor_hash', { count: 'exact', head: true }),
         browserHash ? admin.from('likes').select('visitor_hash').eq('visitor_hash', browserHash).maybeSingle() : Promise.resolve({ data: null }),
         admin.from('comments').select('id,content,created_at,expires_at').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(50),
       ]);
-      const activePath = typeof settings?.active_video_path === 'string' ? settings.active_video_path.trim() : '';
-      const storageVideoUrl = activePath
-        ? admin.storage.from(PROJECT_VIDEOS_BUCKET).getPublicUrl(activePath).data.publicUrl
-        : '';
-      const externalMp4Url = typeof settings?.active_mp4_url === 'string' ? settings.active_mp4_url.trim() : '';
+      const publicVideo = resolvePublicStorageVideoConfig(settings, (objectPath) =>
+        admin.storage.from('project-videos').getPublicUrl(objectPath).data.publicUrl,
+      );
       return jsonResponse({
-        video_url: storageVideoUrl,
-        mp4_url: externalMp4Url || storageVideoUrl || '',
-        video_metadata: activePath
-          ? {
-              name: typeof settings?.active_video_name === 'string' ? settings.active_video_name : 'project-video.mp4',
-              size_bytes: Number(settings?.active_video_size_bytes ?? 0),
-              updated_at: settings?.active_video_updated_at ?? null,
-            }
-          : null,
+        ...publicVideo,
         likes: likes ?? 0,
         has_liked: Boolean(likeRow),
         comments: comments ?? [],

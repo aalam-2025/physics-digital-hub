@@ -68,6 +68,43 @@ test('validateMp4DescriptorAndHeader enforces 45 MB limit, strictly rejects 50+ 
   });
   assert.equal(mobileEmptyMime.valid, true);
 
+  // Android file picker reporting application/octet-stream with valid MP4 header (with .mp4 name or extensionless URI)
+  const androidOctetMp4 = validateMp4DescriptorAndHeader({
+    name: 'VID_android_20261201.mp4',
+    size: 2 * 1024 * 1024,
+    type: 'application/octet-stream',
+    headerBytes: makeMp4Header('isom', 20),
+  });
+  assert.equal(androidOctetMp4.valid, true);
+  if (androidOctetMp4.valid) {
+    assert.equal(androidOctetMp4.mimeType, 'video/mp4');
+    assert.equal(androidOctetMp4.name, 'VID_android_20261201.mp4');
+  }
+
+  const androidExtensionlessOctet = validateMp4DescriptorAndHeader({
+    name: '1000019283',
+    size: 3 * 1024 * 1024,
+    type: 'application/octet-stream',
+    headerBytes: makeMp4Header('mp42', 24),
+  });
+  assert.equal(androidExtensionlessOctet.valid, true);
+  if (androidExtensionlessOctet.valid) {
+    assert.equal(androidExtensionlessOctet.mimeType, 'video/mp4');
+    assert.equal(androidExtensionlessOctet.name, '1000019283.mp4');
+  }
+
+  // Android / iOS picker reporting video/x-m4v normalizes strictly to video/mp4
+  const m4vMimeValid = validateMp4DescriptorAndHeader({
+    name: 'solar-clip.mp4',
+    size: 4 * 1024 * 1024,
+    type: 'video/x-m4v',
+    headerBytes: makeMp4Header('mp42', 24),
+  });
+  assert.equal(m4vMimeValid.valid, true);
+  if (m4vMimeValid.valid) {
+    assert.equal(m4vMimeValid.mimeType, 'video/mp4');
+  }
+
   // Boundary: exact 45 MB allowed
   const exactMax = validateMp4DescriptorAndHeader({
     name: 'exact-45mb.mp4',
@@ -117,11 +154,11 @@ test('validateMp4DescriptorAndHeader enforces 45 MB limit, strictly rejects 50+ 
   assert.equal(unsupportedMov.valid, false);
   if (!unsupportedMov.valid) assert.equal(unsupportedMov.code, 'unsupported-type');
 
-  // Rejected: file claiming .mp4 and video/mp4 MIME but containing PNG bytes
+  // Rejected: file claiming .mp4 or application/octet-stream but containing PNG bytes
   const fakeRenamedMp4 = validateMp4DescriptorAndHeader({
     name: 'malicious.mp4',
     size: 4096,
-    type: 'video/mp4',
+    type: 'application/octet-stream',
     headerBytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]),
   });
   assert.equal(fakeRenamedMp4.valid, false);

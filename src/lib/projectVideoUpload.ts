@@ -103,6 +103,27 @@ export function mapVideoUploadError(error: unknown): string {
   return rawMessage || 'Video upload could not be completed. Please retry.';
 }
 
+export const VIDEO_UPLOAD_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours, aligned with Supabase signed upload TTL
+
+export function normalizeMp4UploadName(rawName: string | null | undefined): string {
+  const trimmed = typeof rawName === 'string' ? rawName.trim() : '';
+  if (!trimmed) return 'project-video.mp4';
+  if (/\.mp4$/i.test(trimmed)) return trimmed;
+  return `${trimmed.replace(/\.+$/, '') || 'project-video'}.mp4`;
+}
+
+export function normalizeMp4UploadFile(file: File): File {
+  const normalizedName = normalizeMp4UploadName(file.name);
+  if (file.type.trim().toLowerCase() === 'video/mp4' && file.name === normalizedName) {
+    return file;
+  }
+  // Wrap the exact File/Blob reference with normalized video/mp4 metadata without modifying bytes.
+  return new File([file], normalizedName, {
+    type: 'video/mp4',
+    lastModified: file.lastModified,
+  });
+}
+
 export async function requestVideoUploadAuthorization(
   file: Pick<File, 'name' | 'size'>,
   gateToken: string,
@@ -110,7 +131,7 @@ export async function requestVideoUploadAuthorization(
   return await memberFunction<VideoUploadInitResponse>(
     {
       action: 'video_upload_init',
-      file_name: file.name,
+      file_name: normalizeMp4UploadName(file.name),
       size_bytes: file.size,
       mime_type: 'video/mp4',
     },
@@ -152,12 +173,13 @@ export async function uploadMp4ToSignedUrl(options: {
 }): Promise<void> {
   const {
     signedUrl,
-    file,
+    file: rawFile,
     onProgress,
     signal,
-    timeoutMs = 10 * 60 * 1000,
+    timeoutMs = VIDEO_UPLOAD_TIMEOUT_MS,
     createXhr = () => new XMLHttpRequest() as unknown as SignedUploadXhrLike,
   } = options;
+  const file = normalizeMp4UploadFile(rawFile);
 
   const safeUrl = sanitizeHttpsVideoUrl(signedUrl);
   if (!safeUrl) {
@@ -298,27 +320,29 @@ export async function publishProjectVideoFromFile(options: {
     transport = DEFAULT_UPLOAD_TRANSPORT,
   } = options;
 
+  const uploadFile = normalizeMp4UploadFile(file);
+
   onProgress?.({
     stage: 'initializing',
     percent: 4,
     loadedBytes: 0,
-    totalBytes: file.size,
+    totalBytes: uploadFile.size,
     label: 'Authorizing secure upload...',
   });
 
-  const init = await transport.initUpload(file, gateToken);
+  const init = await transport.initUpload(uploadFile, gateToken);
 
   onProgress?.({
     stage: 'uploading',
     percent: 8,
     loadedBytes: 0,
-    totalBytes: file.size,
+    totalBytes: uploadFile.size,
     label: 'Uploading MP4 to Supabase Storage...',
   });
 
   await transport.uploadBinary({
     signedUrl: init.signed_url,
-    file,
+    file: uploadFile,
     signal,
     onProgress: (rawPct, loadedBytes, totalBytes) => {
       const scaledPercent = Math.min(88, Math.max(8, Math.round(8 + (rawPct / 100) * 80)));
