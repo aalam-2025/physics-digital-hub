@@ -1,10 +1,11 @@
-import { getAdminClient, jsonResponse, cleanString, isHttpsUrl, verifyGateToken } from '../_shared/server.ts';
+import { getAdminClient, jsonResponse, cleanString, verifyGateToken } from '../_shared/server.ts';
 import {
   PROJECT_VIDEOS_BUCKET,
   VideoStorageError,
   executeFinalizeProjectVideoUpload,
   executeInitProjectVideoUpload,
   executeRemovePublishedProjectVideo,
+  readLimitedHeaderBytesFromResponse,
   type ActiveProjectVideoRecord,
   type VideoUploadIntentRecord,
 } from '../_shared/videoStorage.ts';
@@ -76,7 +77,7 @@ Deno.serve(async (request: Request) => {
       await admin.from('comments').delete().lte('expires_at', new Date().toISOString());
       const [membersResult, settingsResult, commentsResult, analyticsResult, likesResult] = await Promise.all([
         admin.from('profiles').select('id,member_code,display_name,role').order('member_code'),
-        admin.from('site_settings').select('active_mp4_url,active_video_path,active_video_name,active_video_size_bytes,active_video_updated_at,announcement,exhibition_info').eq('id', 1).maybeSingle(),
+        admin.from('site_settings').select('active_video_path,active_video_name,active_video_size_bytes,active_video_updated_at,announcement,exhibition_info').eq('id', 1).maybeSingle(),
         admin.from('comments').select('id,content,created_at,expires_at').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(500),
         admin.rpc('get_analytics_summary', { p_days: days }),
         admin.from('likes').select('visitor_hash', { count: 'exact', head: true }),
@@ -87,7 +88,7 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({
         profile: { id: profile.id, display_name: profile.display_name, role: profile.role },
         members: (membersResult.data ?? []).map((member) => ({ id: member.id, member_code: member.member_code, display_name: member.display_name, role: member.role })),
-        settings: settingsResult.data ?? { active_mp4_url: '', announcement: '', exhibition_info: '' },
+        settings: settingsResult.data ?? { announcement: '', exhibition_info: '' },
         active_video: buildActiveVideoSummary(admin, settingsResult.data),
         comments: commentsResult.data ?? [],
         analytics: {
@@ -166,6 +167,13 @@ Deno.serve(async (request: Request) => {
             if (error) throw new VideoStorageError('Could not finalize upload authorization state.', 500);
             return Boolean(data?.id);
           },
+          releaseIntentConsumption: async (intentId, consumedAtIso) => {
+            await admin
+              .from('video_upload_intents')
+              .update({ consumed_at: null })
+              .eq('id', intentId)
+              .eq('consumed_at', consumedAtIso);
+          },
           getObjectInfo: async (objectPath) => {
             const { data, error } = await admin.storage
               .from(PROJECT_VIDEOS_BUCKET)
@@ -191,7 +199,7 @@ Deno.serve(async (request: Request) => {
             if (!response.ok && response.status !== 206) {
               throw new VideoStorageError('Uploaded video bytes could not be verified.', 500);
             }
-            return new Uint8Array(await response.arrayBuffer()).slice(0, 64);
+            return await readLimitedHeaderBytesFromResponse(response, 64);
           },
           deleteObject: async (objectPath) => {
             const { error } = await admin.storage
@@ -209,7 +217,7 @@ Deno.serve(async (request: Request) => {
             return typeof data?.active_video_path === 'string' ? data.active_video_path.trim() : '';
           },
           activatePublishedVideo: async (record) => {
-            const { error } = await admin
+            const { data, error } = await admin
               .from('site_settings')
               .update({
                 active_video_path: record.path,
@@ -218,8 +226,12 @@ Deno.serve(async (request: Request) => {
                 active_video_updated_at: record.updated_at,
                 updated_at: record.updated_at,
               })
-              .eq('id', 1);
+              .eq('id', 1)
+              .eq('active_video_path', record.expectedPreviousPath ?? '')
+              .select('id')
+              .maybeSingle();
             if (error) throw new VideoStorageError('Could not publish the verified video.', 500);
+            return Boolean(data?.id);
           },
           getPublicUrl: (objectPath) =>
             admin.storage.from(PROJECT_VIDEOS_BUCKET).getPublicUrl(objectPath).data.publicUrl,
@@ -285,11 +297,9 @@ Deno.serve(async (request: Request) => {
     if (action === 'update_settings') {
       if (!isAdmin) return jsonResponse({ error: 'Only Aman Alam can update website settings.' }, 403);
       const settings = (body.settings ?? {}) as Record<string, unknown>;
-      const mp4Url = cleanString(settings.active_mp4_url, 2048);
       const announcement = cleanString(settings.announcement, 1000);
       const exhibitionInfo = cleanString(settings.exhibition_info, 2500);
-      if (mp4Url && !isHttpsUrl(mp4Url)) return jsonResponse({ error: 'The MP4 download link must use HTTPS.' }, 400);
-      const { error } = await admin.from('site_settings').update({ active_mp4_url: mp4Url, announcement, exhibition_info: exhibitionInfo, updated_at: new Date().toISOString() }).eq('id', 1);
+      const { error } = await admin.from('site_settings').update({ announcement, exhibition_info: exhibitionInfo, updated_at: new Date().toISOString() }).eq('id', 1);
       if (error) throw error;
       return jsonResponse({ ok: true });
     }

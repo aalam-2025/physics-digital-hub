@@ -244,11 +244,13 @@ if (
 ) {
   fail('member-api Edge Function must explicitly reject retired member accounts');
 }
-if (packageJson.version !== '1.3.0') fail('package version must be 1.3.0 for the Phase 3B checkpoint');
+if (packageJson.version !== '1.4.1') fail('package version must be 1.4.1 for the Phase 4.1 checkpoint');
 
 const phase4Migration = fs.readFileSync(path.join(root, 'supabase/migrations/202612010001_supabase_storage_project_videos.sql'), 'utf8');
 const publicApiSource = fs.readFileSync(path.join(root, 'supabase/functions/public-api/index.ts'), 'utf8');
 const videoStorageShared = fs.readFileSync(path.join(root, 'supabase/functions/_shared/videoStorage.ts'), 'utf8');
+const videoSourceLib = fs.readFileSync(path.join(root, 'src/lib/videoSource.ts'), 'utf8');
+const videoUploadLib = fs.readFileSync(path.join(root, 'src/lib/projectVideoUpload.ts'), 'utf8');
 if (
   !phase4Migration.includes("'project-videos'") ||
   !phase4Migration.includes('47185920') ||
@@ -263,9 +265,24 @@ if (
   !memberApiSource.includes("action === 'video_upload_finalize'") ||
   !memberApiSource.includes("action === 'video_remove'") ||
   !videoStorageShared.includes('assertSoleVideoAdminProfile') ||
-  !publicApiSource.includes('PROJECT_VIDEOS_BUCKET')
+  !publicApiSource.includes('resolvePublicStorageVideoConfig')
 ) {
   fail('Phase 4 Supabase Storage Edge Function handlers or sole-admin enforcement are incomplete');
+}
+if (
+  !videoStorageShared.includes('SIGNED_UPLOAD_URL_TTL_SECONDS = 7200') ||
+  !videoStorageShared.includes('intent.expected_size_bytes') ||
+  !videoStorageShared.includes('readLimitedHeaderBytesFromResponse') ||
+  !videoStorageShared.includes('releaseIntentConsumption') ||
+  !memberApiSource.includes("eq('active_video_path', record.expectedPreviousPath ?? '')") ||
+  publicApiSource.includes('active_mp4_url') ||
+  app.includes('initialDownloadUrl') ||
+  app.includes('readEmergencyVideoConfig') ||
+  !videoSourceLib.includes('sanitizeSupabaseStorageVideoUrl') ||
+  !videoUploadLib.includes('normalizeMp4UploadFile') ||
+  !videoUploadLib.includes('VIDEO_UPLOAD_TIMEOUT_MS')
+) {
+  fail('Phase 4.1 upload hardening, size/CAS guards, Android MIME normalization, or Storage-only guarantees are incomplete');
 }
 
 const identityFiles = [

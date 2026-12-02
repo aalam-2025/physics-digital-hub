@@ -4,7 +4,8 @@ export const ABSOLUTE_REJECT_BYTES = 52_428_800; // 50 MiB exact (50 * 1024 * 10
 export const ALLOWED_VIDEO_MIME_TYPE = 'video/mp4';
 export const SOLE_ADMIN_MEMBER_CODE = '01';
 export const SOLE_ADMIN_DISPLAY_NAME = 'Aman Alam';
-export const UPLOAD_INTENT_TTL_SECONDS = 900; // 15 minutes
+export const SIGNED_UPLOAD_URL_TTL_SECONDS = 7200; // 2 hours (matches Supabase Storage createSignedUploadUrl)
+export const UPLOAD_INTENT_TTL_SECONDS = SIGNED_UPLOAD_URL_TTL_SECONDS;
 
 const KNOWN_MP4_BRANDS = new Set([
   'isom',
@@ -256,6 +257,120 @@ export function validateUploadInitRequest(input: {
   return { fileName, sizeBytes, mimeType: ALLOWED_VIDEO_MIME_TYPE };
 }
 
+export function extractSignedUploadTokenExpiryMs(
+  token: string | null | undefined,
+  fallbackNowMs: number = Date.now(),
+): number {
+  const fallbackExpiryMs = fallbackNowMs + UPLOAD_INTENT_TTL_SECONDS * 1000;
+  if (typeof token !== 'string' || !token.includes('.')) {
+    return fallbackExpiryMs;
+  }
+
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2 || !parts[1]) return fallbackExpiryMs;
+    const base64 = parts[1].replaceAll('-', '+').replaceAll('_', '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const decoded = atob(padded);
+    const payload = JSON.parse(decoded) as { exp?: unknown };
+    const expSeconds = Number(payload.exp);
+    if (Number.isFinite(expSeconds) && expSeconds * 1000 > fallbackNowMs) {
+      return Math.floor(expSeconds * 1000);
+    }
+  } catch {
+    // Non-JWT test tokens or malformed tokens safely fall back to the 2-hour Storage TTL.
+  }
+  return fallbackExpiryMs;
+}
+
+export async function readLimitedHeaderBytesFromResponse(
+  response: Response,
+  maxBytes = 64,
+): Promise<Uint8Array> {
+  const limit = Math.max(1, Math.min(4096, Math.floor(maxBytes)));
+  if (!response.body) {
+    const buffer = await response.arrayBuffer();
+    return new Uint8Array(buffer).slice(0, limit);
+  }
+
+  const reader = response.body.getReader();
+  const collected = new Uint8Array(limit);
+  let offset = 0;
+
+  try {
+    while (offset < limit) {
+      const { value, done } = await reader.read();
+      if (done || !value) break;
+      const remaining = limit - offset;
+      const take = Math.min(remaining, value.byteLength);
+      collected.set(value.subarray(0, take), offset);
+      offset += take;
+      if (offset >= limit) break;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore release errors when the stream is already closed/cancelled.
+    }
+  }
+
+  return collected.slice(0, offset);
+}
+
+export function resolvePublicStorageVideoConfig(
+  settings: {
+    active_video_path?: string | null;
+    active_video_name?: string | null;
+    active_video_size_bytes?: number | null;
+    active_video_updated_at?: string | null;
+  } | null | undefined,
+  getPublicUrl: (objectPath: string) => string,
+): {
+  video_url: string;
+  mp4_url: string;
+  video_metadata: {
+    path: string;
+    name: string;
+    size_bytes: number;
+    updated_at: string | null;
+  } | null;
+} {
+  const rawPath =
+    typeof settings?.active_video_path === 'string' ? settings.active_video_path.trim() : '';
+  if (!rawPath || !rawPath.startsWith('published/') || !/\.mp4$/i.test(rawPath) || rawPath.includes('..')) {
+    return {
+      video_url: '',
+      mp4_url: '',
+      video_metadata: null,
+    };
+  }
+
+  const publicUrl = getPublicUrl(rawPath).trim();
+  if (!publicUrl || !/^https:\/\//i.test(publicUrl)) {
+    return {
+      video_url: '',
+      mp4_url: '',
+      video_metadata: null,
+    };
+  }
+
+  return {
+    video_url: publicUrl,
+    mp4_url: publicUrl,
+    video_metadata: {
+      path: rawPath,
+      name:
+        typeof settings?.active_video_name === 'string' && settings.active_video_name.trim()
+          ? settings.active_video_name.trim()
+          : 'project-video.mp4',
+      size_bytes: Number(settings?.active_video_size_bytes ?? 0),
+      updated_at: settings?.active_video_updated_at ?? null,
+    },
+  };
+}
+
 export interface VideoUploadInitDeps {
   createIntent: (intent: {
     object_path: string;
@@ -304,7 +419,10 @@ export async function executeInitProjectVideoUpload(
 
   const nowMs = deps.nowMs ? deps.nowMs() : Date.now();
   const objectPath = buildUniqueVideoObjectPath(nowMs, deps.randomToken?.());
-  const expiresAt = new Date(nowMs + UPLOAD_INTENT_TTL_SECONDS * 1000).toISOString();
+  const signed = await deps.createSignedUploadUrl(objectPath);
+  const expiresAt = new Date(
+    extractSignedUploadTokenExpiryMs(signed.token, nowMs),
+  ).toISOString();
 
   const intent = await deps.createIntent({
     object_path: objectPath,
@@ -315,28 +433,21 @@ export async function executeInitProjectVideoUpload(
     expires_at: expiresAt,
   });
 
-  try {
-    const signed = await deps.createSignedUploadUrl(objectPath);
-    return {
-      intent_id: intent.id,
-      bucket: PROJECT_VIDEOS_BUCKET,
-      object_path: objectPath,
-      signed_url: signed.signedUrl,
-      token: signed.token,
-      expires_at: expiresAt,
-      max_bytes: MAX_PROJECT_VIDEO_BYTES,
-    };
-  } catch (error) {
-    if (deps.deleteIntent) {
-      await deps.deleteIntent(intent.id).catch(() => undefined);
-    }
-    throw error;
-  }
+  return {
+    intent_id: intent.id,
+    bucket: PROJECT_VIDEOS_BUCKET,
+    object_path: objectPath,
+    signed_url: signed.signedUrl,
+    token: signed.token,
+    expires_at: expiresAt,
+    max_bytes: MAX_PROJECT_VIDEO_BYTES,
+  };
 }
 
 export interface VideoUploadFinalizeDeps {
   getIntent: (intentId: string) => Promise<VideoUploadIntentRecord | null>;
   markIntentConsumed: (intentId: string, consumedAtIso: string) => Promise<boolean>;
+  releaseIntentConsumption?: (intentId: string, consumedAtIso: string) => Promise<void>;
   getObjectInfo: (objectPath: string) => Promise<StoredVideoObjectInfo | null>;
   readObjectHeaderBytes: (objectPath: string) => Promise<Uint8Array>;
   deleteObject: (objectPath: string) => Promise<void>;
@@ -346,7 +457,8 @@ export interface VideoUploadFinalizeDeps {
     name: string;
     size_bytes: number;
     updated_at: string;
-  }) => Promise<void>;
+    expectedPreviousPath: string;
+  }) => Promise<boolean | void>;
   getPublicUrl: (objectPath: string) => string;
   nowMs?: () => number;
 }
@@ -405,22 +517,33 @@ export async function executeFinalizeProjectVideoUpload(
   }
 
   const normalizedMime = objectInfo.mimeType.trim().toLowerCase();
-  if (
-    normalizedMime !== ALLOWED_VIDEO_MIME_TYPE ||
-    !Number.isFinite(objectInfo.sizeBytes) ||
-    objectInfo.sizeBytes <= 0 ||
-    objectInfo.sizeBytes >= ABSOLUTE_REJECT_BYTES ||
-    objectInfo.sizeBytes > MAX_PROJECT_VIDEO_BYTES
-  ) {
+  const hasValidRange =
+    Number.isSafeInteger(objectInfo.sizeBytes) &&
+    objectInfo.sizeBytes > 0 &&
+    objectInfo.sizeBytes < ABSOLUTE_REJECT_BYTES &&
+    objectInfo.sizeBytes <= MAX_PROJECT_VIDEO_BYTES;
+  const matchesAuthorizedSize = objectInfo.sizeBytes === intent.expected_size_bytes;
+
+  if (normalizedMime !== ALLOWED_VIDEO_MIME_TYPE || !hasValidRange || !matchesAuthorizedSize) {
     await deps.deleteObject(objectPath).catch(() => undefined);
     await deps.markIntentConsumed(intent.id, new Date(nowMs).toISOString()).catch(() => undefined);
-    throw new VideoStorageError(
-      'Uploaded file failed server size or MP4 MIME verification and was rejected.',
-      400,
-    );
+    const errorMessage =
+      normalizedMime !== ALLOWED_VIDEO_MIME_TYPE
+        ? 'Uploaded file failed server MP4 MIME verification and was rejected.'
+        : !hasValidRange
+          ? 'Uploaded file failed server size verification and was rejected.'
+          : `Uploaded file size (${objectInfo.sizeBytes} bytes) does not match authorized size (${intent.expected_size_bytes} bytes) and was rejected.`;
+    throw new VideoStorageError(errorMessage, 400);
   }
 
-  const headerBytes = await deps.readObjectHeaderBytes(objectPath);
+  let headerBytes: Uint8Array;
+  try {
+    headerBytes = await deps.readObjectHeaderBytes(objectPath);
+  } catch (error) {
+    await deps.deleteObject(objectPath).catch(() => undefined);
+    throw error;
+  }
+
   const signature = hasValidMp4ContainerSignature(headerBytes, objectInfo.sizeBytes);
   if (!signature.valid) {
     await deps.deleteObject(objectPath).catch(() => undefined);
@@ -437,13 +560,30 @@ export async function executeFinalizeProjectVideoUpload(
     throw new VideoStorageError('This upload authorization has already been consumed.', 409);
   }
 
-  const previousPath = await deps.getCurrentActiveVideoPath();
-  await deps.activatePublishedVideo({
-    path: objectPath,
-    name: intent.expected_file_name,
-    size_bytes: objectInfo.sizeBytes,
-    updated_at: updatedAtIso,
-  });
+  let previousPath = '';
+  try {
+    previousPath = await deps.getCurrentActiveVideoPath();
+    const activated = await deps.activatePublishedVideo({
+      path: objectPath,
+      name: intent.expected_file_name,
+      size_bytes: objectInfo.sizeBytes,
+      updated_at: updatedAtIso,
+      expectedPreviousPath: previousPath,
+    });
+    if (activated === false) {
+      throw new VideoStorageError(
+        'Another video publication completed concurrently. Please retry publishing this video.',
+        409,
+      );
+    }
+  } catch (error) {
+    // Release the consumed lock when DB activation did not commit, and clean up the unpublished object safely.
+    if (deps.releaseIntentConsumption) {
+      await deps.releaseIntentConsumption(intent.id, updatedAtIso).catch(() => undefined);
+    }
+    await deps.deleteObject(objectPath).catch(() => undefined);
+    throw error;
+  }
 
   let replacedPreviousPath: string | null = null;
   let cleanupWarning: string | null = null;

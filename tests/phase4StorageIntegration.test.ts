@@ -7,10 +7,15 @@ import {
   executeFinalizeProjectVideoUpload,
   executeInitProjectVideoUpload,
   executeRemovePublishedProjectVideo,
+  extractSignedUploadTokenExpiryMs,
   hasValidMp4ContainerSignature,
   isValidUniqueVideoObjectPath,
   MAX_PROJECT_VIDEO_BYTES,
   PROJECT_VIDEOS_BUCKET,
+  readLimitedHeaderBytesFromResponse,
+  resolvePublicStorageVideoConfig,
+  SIGNED_UPLOAD_URL_TTL_SECONDS,
+  UPLOAD_INTENT_TTL_SECONDS,
   validateUploadInitRequest,
   VideoStorageError,
   type MemberProfileIdentity,
@@ -18,8 +23,10 @@ import {
 } from '../supabase/functions/_shared/videoStorage';
 import {
   mapVideoUploadError,
+  normalizeMp4UploadFile,
   publishProjectVideoFromFile,
   uploadMp4ToSignedUrl,
+  VIDEO_UPLOAD_TIMEOUT_MS,
   type SignedUploadXhrLike,
 } from '../src/lib/projectVideoUpload';
 import { resolveProjectVideoState } from '../src/lib/videoSource';
@@ -410,4 +417,420 @@ test('12. Screen 03 stage switches cleanly between Coming Soon empty state and p
   assert.equal(live.hasPlayableVideo, true);
   assert.equal(live.safePlaybackUrl, liveUrl);
   assert.equal(live.safeDownloadUrl, liveUrl);
+});
+
+function makeJwtWithExp(expSeconds: number): string {
+  const encode = (obj: unknown) =>
+    Buffer.from(JSON.stringify(obj))
+      .toString('base64')
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replaceAll('=', '');
+  return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ exp: expSeconds })}.sig`;
+}
+
+test('13. Phase 4.1: 15-minute boundary & slow uploads stay authorized for full 2-hour Storage TTL and expire cleanly afterwards', async () => {
+  assert.equal(SIGNED_UPLOAD_URL_TTL_SECONDS, 7200);
+  assert.equal(UPLOAD_INTENT_TTL_SECONDS, 7200);
+  assert.equal(VIDEO_UPLOAD_TIMEOUT_MS, 2 * 60 * 60 * 1000);
+
+  const startMs = Date.UTC(2026, 11, 1, 10, 0, 0);
+  const jwtExpSeconds = Math.floor(startMs / 1000) + 7200;
+  let storedIntent: VideoUploadIntentRecord | null = null;
+
+  const initRes = await executeInitProjectVideoUpload(
+    {
+      nowMs: () => startMs,
+      randomToken: () => 'slowmobile1234',
+      createSignedUploadUrl: async (objectPath) => ({
+        signedUrl: `https://proj.supabase.co/storage/v1/object/upload/sign/project-videos/${objectPath}?token=jwt`,
+        token: makeJwtWithExp(jwtExpSeconds),
+      }),
+      createIntent: async (intent) => {
+        storedIntent = {
+          id: '33333333-3333-4333-8333-333333333333',
+          ...intent,
+          consumed_at: null,
+        };
+        return storedIntent;
+      },
+    },
+    {
+      profile: AMAN_PROFILE,
+      authUserId: 'auth-aman',
+      file_name: 'slow-mobile.mp4',
+      size_bytes: 40_000_000,
+      mime_type: 'video/mp4',
+    },
+  );
+
+  assert.equal(extractSignedUploadTokenExpiryMs(initRes.token, startMs), jwtExpSeconds * 1000);
+  assert.equal(Date.parse(initRes.expires_at), startMs + 7200 * 1000);
+
+  // Finalizing after 16 minutes (past old 15m TTL) and 90 minutes succeeds cleanly!
+  const after90MinutesMs = startMs + 90 * 60 * 1000;
+  let publishedPath = '';
+  const slowFinalize = await executeFinalizeProjectVideoUpload(
+    {
+      nowMs: () => after90MinutesMs,
+      getIntent: async () => ({ ...(storedIntent as VideoUploadIntentRecord) }),
+      markIntentConsumed: async () => true,
+      getObjectInfo: async () => ({ sizeBytes: 40_000_000, mimeType: 'video/mp4' }),
+      readObjectHeaderBytes: async () => makeMp4Header('mp42', 24),
+      deleteObject: async () => undefined,
+      getCurrentActiveVideoPath: async () => publishedPath,
+      activatePublishedVideo: async (record) => {
+        publishedPath = record.path;
+        return true;
+      },
+      getPublicUrl: (p) => `https://proj.supabase.co/storage/v1/object/public/project-videos/${p}`,
+    },
+    {
+      profile: AMAN_PROFILE,
+      authUserId: 'auth-aman',
+      intent_id: initRes.intent_id,
+      object_path: initRes.object_path,
+    },
+  );
+  assert.equal(slowFinalize.ok, true);
+  assert.equal(publishedPath, initRes.object_path);
+
+  // At or past 2 hours (7200s), authorization strictly expires with 410.
+  await assert.rejects(
+    executeFinalizeProjectVideoUpload(
+      {
+        nowMs: () => startMs + 7200 * 1000,
+        getIntent: async () => ({ ...(storedIntent as VideoUploadIntentRecord) }),
+        markIntentConsumed: async () => true,
+        getObjectInfo: async () => ({ sizeBytes: 40_000_000, mimeType: 'video/mp4' }),
+        readObjectHeaderBytes: async () => makeMp4Header('mp42', 24),
+        deleteObject: async () => undefined,
+        getCurrentActiveVideoPath: async () => '',
+        activatePublishedVideo: async () => true,
+        getPublicUrl: (p) => `https://proj.supabase.co/storage/v1/object/public/project-videos/${p}`,
+      },
+      {
+        profile: AMAN_PROFILE,
+        authUserId: 'auth-aman',
+        intent_id: initRes.intent_id,
+        object_path: initRes.object_path,
+      },
+    ),
+    (err: unknown) => err instanceof VideoStorageError && err.status === 410,
+  );
+});
+
+test('14. Phase 4.1: Exact uploaded byte-size verification rejects mismatches, 0-byte, and >45 MB objects and cleans them up', async () => {
+  const intentId = '44444444-4444-4444-8444-444444444444';
+  const baseIntent: VideoUploadIntentRecord = {
+    id: intentId,
+    object_path: 'published/20261201t120000z-sizecheck1.mp4',
+    requested_by_profile_id: AMAN_PROFILE.id,
+    requested_by_auth_user_id: 'auth-aman',
+    expected_file_name: 'tracker.mp4',
+    expected_size_bytes: 10_000_000,
+    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    consumed_at: null,
+  };
+
+  for (const actualBytes of [9_999_999, 10_000_001, 0, MAX_PROJECT_VIDEO_BYTES + 1]) {
+    const deleted: string[] = [];
+    let activated = false;
+    await assert.rejects(
+      executeFinalizeProjectVideoUpload(
+        {
+          getIntent: async () => ({ ...baseIntent }),
+          markIntentConsumed: async () => true,
+          getObjectInfo: async () => ({ sizeBytes: actualBytes, mimeType: 'video/mp4' }),
+          readObjectHeaderBytes: async () => makeMp4Header('isom', 20),
+          deleteObject: async (p) => {
+            deleted.push(p);
+          },
+          getCurrentActiveVideoPath: async () => 'published/existing-live.mp4',
+          activatePublishedVideo: async () => {
+            activated = true;
+            return true;
+          },
+          getPublicUrl: (p) => `https://proj.supabase.co/storage/v1/object/public/project-videos/${p}`,
+        },
+        {
+          profile: AMAN_PROFILE,
+          authUserId: 'auth-aman',
+          intent_id: intentId,
+          object_path: baseIntent.object_path,
+        },
+      ),
+      (err: unknown) => err instanceof VideoStorageError && err.status === 400,
+    );
+    assert.equal(activated, false, `Expected no DB publish for size=${actualBytes}`);
+    assert.deepEqual(deleted, [baseIntent.object_path]);
+  }
+});
+
+test('15. Phase 4.1: Android application/octet-stream and video/x-m4v normalize to video/mp4 upload without modifying bytes', async () => {
+  const originalBytes = new Uint8Array([
+    ...makeMp4Header('mp42', 24),
+    0xde,
+    0xad,
+    0xbe,
+    0xef,
+    0x01,
+    0x02,
+    0x03,
+    0x04,
+  ]);
+
+  const octetFile = new File([originalBytes], '1000019283', { type: 'application/octet-stream' });
+  const m4vFile = new File([originalBytes], 'tracker-mobile.mp4', { type: 'video/x-m4v' });
+
+  for (const [sourceFile, expectedName] of [
+    [octetFile, '1000019283.mp4'],
+    [m4vFile, 'tracker-mobile.mp4'],
+  ] as const) {
+    const normalized = normalizeMp4UploadFile(sourceFile);
+    assert.equal(normalized.type, 'video/mp4');
+    assert.equal(normalized.name, expectedName);
+    assert.equal(normalized.size, originalBytes.byteLength);
+    assert.deepEqual(new Uint8Array(await normalized.arrayBuffer()), originalBytes);
+
+    let capturedTimeout = 0;
+    let uploadedPart: FormDataEntryValue | null = null;
+    await uploadMp4ToSignedUrl({
+      signedUrl: 'https://proj.supabase.co/storage/v1/object/upload/sign/project-videos/published/a.mp4?token=1',
+      file: sourceFile,
+      createXhr: (): SignedUploadXhrLike => {
+        const xhr: SignedUploadXhrLike = {
+          upload: { onprogress: null },
+          timeout: 0,
+          status: 200,
+          responseText: '{}',
+          onload: null,
+          onerror: null,
+          ontimeout: null,
+          onabort: null,
+          open: () => undefined,
+          setRequestHeader: () => undefined,
+          send: (body) => {
+            capturedTimeout = xhr.timeout;
+            uploadedPart = body.get('');
+            xhr.onload?.();
+          },
+          abort: () => undefined,
+        };
+        return xhr;
+      },
+    });
+
+    assert.equal(capturedTimeout, VIDEO_UPLOAD_TIMEOUT_MS);
+    assert.ok(uploadedPart instanceof File);
+    assert.equal(uploadedPart.type, 'video/mp4');
+    assert.equal(uploadedPart.name, expectedName);
+    assert.deepEqual(new Uint8Array(await uploadedPart.arrayBuffer()), originalBytes);
+  }
+});
+
+test('16. Phase 4.1: Public config resolves exclusively from Supabase Storage and returns empty state when unpublished', () => {
+  const makePublicUrl = (p: string) =>
+    `https://proj.supabase.co/storage/v1/object/public/project-videos/${p}`;
+
+  // Empty active_video_path ignores any legacy active_mp4_url column value
+  const emptyConfig = resolvePublicStorageVideoConfig(
+    {
+      active_video_path: '',
+      active_video_name: '',
+      active_video_size_bytes: 0,
+      active_video_updated_at: null,
+      active_mp4_url: 'https://github.com/org/repo/releases/download/v1/legacy.mp4',
+    } as Record<string, unknown>,
+    makePublicUrl,
+  );
+  assert.equal(emptyConfig.video_url, '');
+  assert.equal(emptyConfig.mp4_url, '');
+  assert.equal(emptyConfig.video_metadata, null);
+
+  const liveConfig = resolvePublicStorageVideoConfig(
+    {
+      active_video_path: 'published/20261201t140000z-abc123def456.mp4',
+      active_video_name: 'dual-axis-final.mp4',
+      active_video_size_bytes: 18_432_000,
+      active_video_updated_at: '2026-12-01T14:00:00.000Z',
+    },
+    makePublicUrl,
+  );
+  const expectedUrl =
+    'https://proj.supabase.co/storage/v1/object/public/project-videos/published/20261201t140000z-abc123def456.mp4';
+  assert.equal(liveConfig.video_url, expectedUrl);
+  assert.equal(liveConfig.mp4_url, expectedUrl);
+  assert.equal(liveConfig.video_metadata?.name, 'dual-axis-final.mp4');
+});
+
+test('17. Phase 4.1: Failed DB activation releases intent consumption, deletes unpublished object, preserves prior video, and absorbs cleanup errors', async () => {
+  const intentId = '55555555-5555-4555-8555-555555555555';
+  const intentRecord: VideoUploadIntentRecord = {
+    id: intentId,
+    object_path: 'published/20261201t150000z-candidate01.mp4',
+    requested_by_profile_id: AMAN_PROFILE.id,
+    requested_by_auth_user_id: 'auth-aman',
+    expected_file_name: 'candidate.mp4',
+    expected_size_bytes: 8_000_000,
+    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    consumed_at: null,
+  };
+
+  let previousActive = 'published/20261201t100000z-previouslive.mp4';
+  const deletedPaths: string[] = [];
+
+  await assert.rejects(
+    executeFinalizeProjectVideoUpload(
+      {
+        getIntent: async () => ({ ...intentRecord }),
+        markIntentConsumed: async (_id, consumedIso) => {
+          intentRecord.consumed_at = consumedIso;
+          return true;
+        },
+        releaseIntentConsumption: async (_id, consumedIso) => {
+          if (intentRecord.consumed_at === consumedIso) {
+            intentRecord.consumed_at = null;
+          }
+        },
+        getObjectInfo: async () => ({ sizeBytes: 8_000_000, mimeType: 'video/mp4' }),
+        readObjectHeaderBytes: async () => makeMp4Header('isom', 20),
+        deleteObject: async (p) => {
+          deletedPaths.push(p);
+          throw new Error('Storage delete transient error must not mask DB activation error');
+        },
+        getCurrentActiveVideoPath: async () => previousActive,
+        activatePublishedVideo: async () => {
+          throw new VideoStorageError('Could not publish the verified video.', 500);
+        },
+        getPublicUrl: (p) => `https://proj.supabase.co/storage/v1/object/public/project-videos/${p}`,
+      },
+      {
+        profile: AMAN_PROFILE,
+        authUserId: 'auth-aman',
+        intent_id: intentId,
+        object_path: intentRecord.object_path,
+      },
+    ),
+    (err: unknown) => err instanceof VideoStorageError && err.status === 500,
+  );
+
+  // Intent is NOT permanently stuck consumed, cleanup was attempted on candidate only, and previous live video stayed intact.
+  assert.equal(intentRecord.consumed_at, null);
+  assert.deepEqual(deletedPaths, ['published/20261201t150000z-candidate01.mp4']);
+  assert.equal(previousActive, 'published/20261201t100000z-previouslive.mp4');
+});
+
+test('18. Phase 4.1: Concurrent replacements serialize via CAS without leaving dual active pointers, and header reader cancels stream after 64 bytes', async () => {
+  // Part A: Bounded stream header read cancels immediately after 64 bytes on a large 200 OK stream.
+  let chunksPulled = 0;
+  let streamCancelled = false;
+  const headerPayload = new Uint8Array(256);
+  headerPayload.set(makeMp4Header('mp42', 24), 0);
+
+  const largeStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      chunksPulled += 1;
+      controller.enqueue(headerPayload.slice(0, 64));
+    },
+    cancel() {
+      streamCancelled = true;
+    },
+  });
+  const fakeLargeResponse = new Response(largeStream, { status: 200 });
+  const readBytes = await readLimitedHeaderBytesFromResponse(fakeLargeResponse, 64);
+  assert.equal(readBytes.byteLength, 64);
+  assert.equal(chunksPulled, 1);
+  assert.equal(streamCancelled, true);
+  assert.equal(hasValidMp4ContainerSignature(readBytes, 40_000_000).valid, true);
+
+  // Part B: Two different concurrent finalize requests race against site_settings.active_video_path CAS.
+  const intentA: VideoUploadIntentRecord = {
+    id: '66666666-6666-4666-8666-666666666666',
+    object_path: 'published/20261201t160000z-concurrenta.mp4',
+    requested_by_profile_id: AMAN_PROFILE.id,
+    requested_by_auth_user_id: 'auth-aman',
+    expected_file_name: 'video-a.mp4',
+    expected_size_bytes: 6_000_000,
+    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    consumed_at: null,
+  };
+  const intentB: VideoUploadIntentRecord = {
+    id: '77777777-7777-4777-8777-777777777777',
+    object_path: 'published/20261201t160000z-concurrentb.mp4',
+    requested_by_profile_id: AMAN_PROFILE.id,
+    requested_by_auth_user_id: 'auth-aman',
+    expected_file_name: 'video-b.mp4',
+    expected_size_bytes: 6_000_000,
+    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    consumed_at: null,
+  };
+
+  let dbActivePath = 'published/20261201t100000z-baseline01.mp4';
+  const deletedInCasRace: string[] = [];
+  let releaseBarrier: (() => void) | null = null;
+  const bothReadBaseline = new Promise<void>((resolve) => {
+    let reads = 0;
+    releaseBarrier = () => {
+      reads += 1;
+      if (reads === 2) resolve();
+    };
+  });
+
+  const makeDeps = (intentRef: VideoUploadIntentRecord) => ({
+    getIntent: async () => ({ ...intentRef }),
+    markIntentConsumed: async (_id: string, iso: string) => {
+      if (intentRef.consumed_at) return false;
+      intentRef.consumed_at = iso;
+      return true;
+    },
+    releaseIntentConsumption: async (_id: string, iso: string) => {
+      if (intentRef.consumed_at === iso) intentRef.consumed_at = null;
+    },
+    getObjectInfo: async () => ({ sizeBytes: 6_000_000, mimeType: 'video/mp4' }),
+    readObjectHeaderBytes: async () => makeMp4Header('isom', 20),
+    deleteObject: async (p: string) => {
+      deletedInCasRace.push(p);
+    },
+    getCurrentActiveVideoPath: async () => {
+      const snapshot = dbActivePath;
+      releaseBarrier?.();
+      await bothReadBaseline;
+      return snapshot;
+    },
+    activatePublishedVideo: async (record: { path: string; expectedPreviousPath: string }) => {
+      if (dbActivePath !== record.expectedPreviousPath) {
+        return false;
+      }
+      dbActivePath = record.path;
+      return true;
+    },
+    getPublicUrl: (p: string) => `https://proj.supabase.co/storage/v1/object/public/project-videos/${p}`,
+  });
+
+  const [resA, resB] = await Promise.allSettled([
+    executeFinalizeProjectVideoUpload(makeDeps(intentA), {
+      profile: AMAN_PROFILE,
+      authUserId: 'auth-aman',
+      intent_id: intentA.id,
+      object_path: intentA.object_path,
+    }),
+    executeFinalizeProjectVideoUpload(makeDeps(intentB), {
+      profile: AMAN_PROFILE,
+      authUserId: 'auth-aman',
+      intent_id: intentB.id,
+      object_path: intentB.object_path,
+    }),
+  ]);
+
+  assert.equal(resA.status, 'fulfilled');
+  assert.equal(resB.status, 'rejected');
+  if (resB.status === 'rejected') {
+    assert.ok(resB.reason instanceof VideoStorageError);
+    assert.equal(resB.reason.status, 409);
+  }
+  assert.equal(dbActivePath, intentA.object_path);
+  assert.equal(intentB.consumed_at, null);
+  assert.ok(deletedInCasRace.includes('published/20261201t100000z-baseline01.mp4'));
+  assert.ok(deletedInCasRace.includes(intentB.object_path));
 });

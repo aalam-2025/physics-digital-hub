@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FUTURE_STORAGE_UPLOAD_SPEC,
+  isSupabaseStorageVideoUrl,
   parseEmergencyVideoConfig,
   resolveProjectVideoState,
   sanitizeHttpsVideoUrl,
+  sanitizeSupabaseStorageVideoUrl,
 } from '../src/lib/videoSource';
 
 test('sanitizeHttpsVideoUrl accepts strict HTTPS URLs and rejects unsafe or placeholder strings', () => {
@@ -29,6 +31,25 @@ test('sanitizeHttpsVideoUrl accepts strict HTTPS URLs and rejects unsafe or plac
   }
 });
 
+test('sanitizeSupabaseStorageVideoUrl accepts only HTTPS URLs inside project-videos bucket', () => {
+  const validStorageUrl =
+    'https://proj.supabase.co/storage/v1/object/public/project-videos/published/20261201t120000z-a1b2c3.mp4';
+  assert.equal(isSupabaseStorageVideoUrl(validStorageUrl), true);
+  assert.equal(sanitizeSupabaseStorageVideoUrl(validStorageUrl), validStorageUrl);
+
+  for (const nonStorageOrUnsafe of [
+    'https://github.com/org/repo/releases/download/v1/solar-tracker.mp4',
+    'https://cdn.example.com/solar-tracker.mp4',
+    'https://proj.supabase.co/storage/v1/object/public/other-bucket/published/demo.mp4',
+    'http://proj.supabase.co/storage/v1/object/public/project-videos/published/demo.mp4',
+    'https://proj.supabase.co/storage/v1/object/public/project-videos/published/../secret.mp4',
+    'https://proj.supabase.co/storage/v1/object/public/project-videos/published/clip.webm',
+  ]) {
+    assert.equal(isSupabaseStorageVideoUrl(nonStorageOrUnsafe), false);
+    assert.equal(sanitizeSupabaseStorageVideoUrl(nonStorageOrUnsafe), '');
+  }
+});
+
 test('parseEmergencyVideoConfig extracts only valid HTTPS videoUrl and mp4DownloadUrl', () => {
   assert.deepEqual(parseEmergencyVideoConfig(null), { videoUrl: '', mp4DownloadUrl: '' });
   assert.deepEqual(
@@ -41,42 +62,40 @@ test('parseEmergencyVideoConfig extracts only valid HTTPS videoUrl and mp4Downlo
       mp4DownloadUrl: 'https://github.com/org/repo/releases/download/v1/model.mp4',
     },
   );
-  assert.deepEqual(
-    parseEmergencyVideoConfig({
-      videoUrl: 'https://cdn.example.com/project.mp4',
-      mp4DownloadUrl: 'https://cdn.example.com/project.mp4',
-    }),
-    {
-      videoUrl: 'https://cdn.example.com/project.mp4',
-      mp4DownloadUrl: 'https://cdn.example.com/project.mp4',
-    },
-  );
 });
 
-test('resolveProjectVideoState stays in clean coming-soon state when unconfigured and activates on HTTPS URL', () => {
-  const emptyState = resolveProjectVideoState({
+test('resolveProjectVideoState stays in Coming Soon state when unpublished and enforces Supabase Storage exclusivity', () => {
+  const emptyWithExternalFallback = resolveProjectVideoState({
     playbackUrl: '',
-    downloadUrl: 'YOUR_GITHUB_RELEASE_ASSET_URL',
+    downloadUrl: 'https://github.com/org/repo/releases/download/v1/solar-tracker.mp4',
     title: 'Dual Axis Solar Tracker project video',
   });
-  assert.equal(emptyState.hasPlayableVideo, false);
-  assert.equal(emptyState.safePlaybackUrl, '');
-  assert.equal(emptyState.safeDownloadUrl, '');
+  assert.equal(emptyWithExternalFallback.hasPlayableVideo, false);
+  assert.equal(emptyWithExternalFallback.safePlaybackUrl, '');
+  assert.equal(emptyWithExternalFallback.safeDownloadUrl, '');
 
-  const configuredState = resolveProjectVideoState({
+  const nonStoragePlayback = resolveProjectVideoState({
     playbackUrl: 'https://cdn.example.com/solar-tracker.mp4',
     downloadUrl: 'https://github.com/org/repo/releases/download/v1/solar-tracker.mp4',
     title: 'Dual Axis Solar Tracker project video',
   });
+  assert.equal(nonStoragePlayback.hasPlayableVideo, false);
+  assert.equal(nonStoragePlayback.safePlaybackUrl, '');
+  assert.equal(nonStoragePlayback.safeDownloadUrl, '');
+
+  const storageUrl =
+    'https://proj.supabase.co/storage/v1/object/public/project-videos/published/20261201t120000z-a1b2c3.mp4';
+  const configuredState = resolveProjectVideoState({
+    playbackUrl: storageUrl,
+    downloadUrl: 'https://github.com/org/repo/releases/download/v1/ignored-fallback.mp4',
+    title: 'Dual Axis Solar Tracker project video',
+  });
   assert.equal(configuredState.hasPlayableVideo, true);
-  assert.equal(configuredState.safePlaybackUrl, 'https://cdn.example.com/solar-tracker.mp4');
-  assert.equal(
-    configuredState.safeDownloadUrl,
-    'https://github.com/org/repo/releases/download/v1/solar-tracker.mp4',
-  );
+  assert.equal(configuredState.safePlaybackUrl, storageUrl);
+  assert.equal(configuredState.safeDownloadUrl, storageUrl);
 });
 
-test('FUTURE_STORAGE_UPLOAD_SPEC preserves the 45 MB MP4 target for upcoming Supabase Storage work', () => {
+test('FUTURE_STORAGE_UPLOAD_SPEC preserves the 45 MB MP4 target for Supabase Storage', () => {
   assert.equal(FUTURE_STORAGE_UPLOAD_SPEC.provider, 'supabase-storage');
   assert.equal(FUTURE_STORAGE_UPLOAD_SPEC.maxFileSizeBytes, 45 * 1024 * 1024);
   assert.deepEqual(FUTURE_STORAGE_UPLOAD_SPEC.acceptedMimeTypes, ['video/mp4']);

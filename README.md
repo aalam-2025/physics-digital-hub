@@ -1,10 +1,10 @@
-# PHYSICS DIGITAL HUB — V1.3.0
+# PHYSICS DIGITAL HUB — V1.4.1
 
 A React + TypeScript website for the S.K.S Public School Annual Exhibition **Dual Axis Solar Tracker — 3D Working Model**.
 
-## V1.3.0 — Phase 3B visual transformation
+## V1.4.1 — Phase 4 & 4.1 Supabase Storage video integration & hardening
 
-This revision keeps the approved three-screen public journey and strengthens the planned member, analytics, video, and reliability features:
+This revision keeps the approved three-screen public journey and completes hardened Supabase Storage video hosting:
 
 - Silent cinematic welcome screen and six-member showcase, with reduced-motion support.
 - The approved S.K.S Public School crest and original supplied school logo are included in `public/assets/`.
@@ -42,7 +42,7 @@ See `PHASE_3B_PLAN.md` and `PROJECT_STATUS.md` for implementation notes and live
 
 ## Important status
 
-This is the **V1.3.0 Phase 3B source-code package**. It is not itself a live deployment; the included frontend and Edge Function source still need to be uploaded and deployed through your established GitHub/Render/Supabase workflow. The package still needs your Supabase project, six locally provisioned accounts, the shared password hash and server secrets, GitHub Release MP4 URL, Render environment variables, and live tests. No passwords, provider keys, or personal account credentials are included. Video hosting is transitioning to Supabase Storage in a separate future phase.
+This is the **V1.4.1 Phase 4.1 source-code package**. It is not itself a live deployment; the included frontend, migration `202612010001_supabase_storage_project_videos.sql`, and updated Edge Functions (`public-api`, `member-api`) still need to be applied/deployed through your Supabase, GitHub, and Render workflow before live publishing. Supabase Storage (`project-videos`) is the exclusive project video provider for Screen 03. No passwords, provider keys, or personal account credentials are included.
 
 Synthetic internal sign-in identifiers in the source code are Supabase Auth implementation details, not real contact email addresses. They are never displayed in the member dashboard, API responses, or member-directory exports.
 
@@ -54,17 +54,17 @@ The public homepage is the destination for the QR code printed on the physical D
 2. **Team showcase** — the six project members are introduced sequentially.
 3. **Project explainer** — the main video explains the physical model, its working mechanism, and the relevant physics concepts. The intended final AI-generated explainer is approximately 100 seconds long and should demonstrate the two-axis Sun-tracking mechanism accurately.
 
-The current React application implements the manual welcome → team → video screen sequence. Visitors use the on-screen action buttons (`MEET THE TEAM` / `WATCH PROJECT EXPLANATION`) to move at their own pace. Reduced-motion preferences disable motion styling and render the showcase immediately. Screen 03 currently displays a clean "Project Video Coming Soon" stage while preparing for future Supabase Storage hosting (`video/mp4`, max 45 MB). The QR code must not be printed until the production HTTPS URL is final and has been tested by scanning it from a separate phone.
+The current React application implements the manual welcome → team → video screen sequence. Visitors use the on-screen action buttons (`MEET THE TEAM` / `WATCH PROJECT EXPLANATION`) to move at their own pace. Reduced-motion preferences disable motion styling and render the showcase immediately. Screen 03 renders the live MP4 from Supabase Storage (`project-videos`, max 45 MB / `47,185,920` bytes) when published, or a clean "Project Video Coming Soon" stage when unpublished. The QR code must not be printed until the production HTTPS URL is final and has been tested by scanning it from a separate phone.
 
 ## 1. Connect the services in this order
 
 1. **GitHub:** Keep the source repository Public, as requested. Connect the repository to Render after the source has been uploaded.
-2. **Supabase:** Create the project, run the migrations, provision/update the six accounts locally, set the Edge Function secrets, and deploy the three functions.
-3. **GitHub Releases:** Upload the separate MP4 file as a Release asset (optional) and copy its direct HTTPS download URL.
-4. **Render:** Create a Static Site from the GitHub repository and add the frontend environment variables.
-5. **Live testing:** Test all public flows, all six accounts, permissions, video stage, comments, Likes, analytics, backup, responsive layout, and fallback behaviour before generating the QR code.
+2. **Supabase:** Create the project, run the migrations (including `202612010001_supabase_storage_project_videos.sql`), provision/update the six accounts locally, set the Edge Function secrets, and deploy the three functions (`public-api`, `verify-shared-gate`, `member-api`).
+3. **Render:** Create a Static Site from the GitHub repository and add the frontend environment variables.
+4. **Publish Video:** Sign in as Aman Alam (`01`), open **Project Video Manager**, select and preview the `.mp4`, and click **UPLOAD & PUBLISH**.
+5. **Live testing:** Test all public flows, all six accounts, permissions, video playback/download, comments, Likes, analytics, backup, and responsive layout before generating the QR code.
 
-The user's selected workflow is to connect the four services and test the deployed website directly. A local preview is optional for troubleshooting, but final acceptance testing must be performed against the live Render URL.
+The user's selected workflow is to connect the services and test the deployed website directly. Final acceptance testing must be performed against the live Render URL.
 
 ## 2. Render build settings
 
@@ -81,7 +81,6 @@ Set these Render environment variables:
 VITE_DEMO_MODE=false
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
-VITE_GITHUB_DOWNLOAD_URL=YOUR_GITHUB_RELEASE_ASSET_URL
 ```
 
 Use only the Supabase publishable/anon key in the frontend. **Never** put the Supabase `service_role` key or a Supabase secret key in a `VITE_` variable.
@@ -123,7 +122,7 @@ The six fixed project identities are:
 
 | Code | Member | Role / designation |
 |---|---|---|
-| 01 | Aman Alam | Sole administrator · Tech Leader |
+| 01 | Aman Alam | Sole administrator · AI & Tech Leader |
 | 02 | Abhirup Baru | Project Member · **Project Leader** |
 | 03 | Anik Ghosh | Project Member · **Sponsor** |
 | 04 | Sandipan Mukherjee | Project Member |
@@ -158,14 +157,14 @@ The public and member APIs stop returning expired comments at their `expires_at`
 
 The scheduled job runs every minute. Comments disappear from the app at 72 hours; physical row deletion follows on the next scheduled run (normally within about one minute).
 
-## 7. Configure the project video and MP4 download
+## 7. Configure and publish the project video (Supabase Storage)
 
-- Screen 03 is decoupled behind `ProjectVideoStage` and currently shows a clean **"Project Video Coming Soon"** stage until the upcoming Supabase Storage MP4 hosting integration is connected (`video/mp4`, 45 MB upload target).
-- Upload an MP4 as a GitHub Release asset if you want an independent download button, and use its direct HTTPS asset URL.
-- In the admin dashboard, Aman Alam (`01`) can inspect local MP4 candidates inside `Project Video Manager` ahead of Supabase Storage publishing (the legacy Video & Updates URL editor has been removed).
-- Also update `public/emergency-links.json` in GitHub with any public HTTPS `videoUrl` and `mp4DownloadUrl`, then redeploy. This static file is read before Supabase configuration so first-time visitors can still reach emergency video/download resources during a Supabase outage.
+- Supabase Storage (`project-videos`, public read / server write, `video/mp4`, max 45 MB / `47,185,920` bytes) is the exclusive provider for both playback (`video_url`) and download (`mp4_url`) on Screen 03.
+- When no video is published, Screen 03 cleanly displays **"Project Video Coming Soon"** and `DOWNLOAD AVAILABLE SOON` with no external fallback override.
+- Only Aman Alam (`01`, sole administrator) can open **Project Video Manager** in the dashboard to preview an MP4 locally, upload directly via a 2-hour signed upload URL, verify exact byte size and MP4 `ftyp` header bytes on the server, publish atomically, replace an older video (deleting the old file only after DB activation succeeds), or remove the published video.
+- Android and mobile pickers reporting `application/octet-stream` or `video/x-m4v` are validated strictly by binary MP4 `ftyp` header and normalized to `video/mp4` upload metadata without modifying original video bytes.
 
-Do not stream large MP4 binaries directly from Render static hosting. Render serves only the static website, future video streaming will use Supabase Storage, and GitHub Releases can provide an independent MP4 download.
+Do not stream large MP4 binaries directly from Render static hosting; Render serves only the static website while Supabase Storage serves the active published MP4.
 
 ## 8. Launch and test checklist
 
@@ -182,8 +181,8 @@ Do not stream large MP4 binaries directly from Render static hosting. Render ser
 - [ ] Aman is the only administrator; the other five accounts remain members.
 - [ ] All six can view the shared analytics and delete public comments.
 - [ ] Only Aman can access `Project Video Manager` in the administrator dashboard.
-- [ ] Screen 03 displays the clean "Project Video Coming Soon" stage cleanly across desktop, tablet, and mobile without broken embeds.
-- [ ] GitHub Release MP4 downloads correctly when configured.
+- [ ] Screen 03 displays "Project Video Coming Soon" when unpublished, and streams/downloads from Supabase Storage (`project-videos`) when published.
+- [ ] Slow mobile MP4 uploads (>15 minutes within 2-hour upload window) and Android picker MP4s (`application/octet-stream` / `video/x-m4v`) upload cleanly.
 - [ ] Likes toggle and counts remain consistent across browsers.
 - [ ] Anonymous comments publish immediately and are hidden after 72 hours.
 - [ ] `pg_cron` physically deletes expired comments.
