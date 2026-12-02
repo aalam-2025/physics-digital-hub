@@ -1,4 +1,4 @@
-export type DesignationKind = 'tech-leader' | 'project-leader';
+export type DesignationKind = 'tech-leader' | 'project-leader' | 'sponsor';
 
 export type IdentityTier = 'flagship' | 'standard';
 
@@ -34,7 +34,7 @@ export interface CardRevealTiming {
 const DESIGNATION_BY_CODE: Record<string, MemberDesignation> = {
   '01': {
     kind: 'tech-leader',
-    label: 'TECH LEADER',
+    label: 'AI & TECH LEADER',
     shortRole: 'Systems & Telemetry Lead',
     accentVariant: 'electric-silver',
     entranceDelayMs: 360,
@@ -51,9 +51,9 @@ const DESIGNATION_BY_CODE: Record<string, MemberDesignation> = {
     floatDelaySec: -1.4,
   },
   '03': {
-    kind: 'tech-leader',
-    label: 'TECH LEADER',
-    shortRole: 'Hardware & Tracking Architecture',
+    kind: 'sponsor',
+    label: 'SPONSOR',
+    shortRole: 'Project Patronage & Support',
     accentVariant: 'electric-silver',
     entranceDelayMs: 800,
     floatDurationSec: 4.9,
@@ -99,18 +99,18 @@ export function getMemberDesignation(code: string): MemberDesignation | null {
 
 /**
  * Returns the visual 3D metallic identity profile for each team member.
- * Flagship tier applies exclusively to 01–03; 04–08 receive standard platinum plaques.
+ * Flagship tier applies exclusively to 01–03; 04–06 receive standard platinum plaques.
  */
 export function getMemberIdentityProfile(code: string): MemberIdentityProfile {
   return IDENTITY_PROFILE_BY_CODE[code] ?? STANDARD_IDENTITY_PROFILE;
 }
 
 /**
- * Computes coordinated reveal timings so all eight cards and three designation tags
+ * Computes coordinated reveal timings so all six cards and three designation tags
  * complete their entrance well within the 5-second visitor reading window.
  */
 export function getCardRevealTiming(index: number): CardRevealTiming {
-  const safeIndex = Math.max(0, Math.min(7, index));
+  const safeIndex = Math.max(0, Math.min(5, index));
   const cardDelayMs = safeIndex * 300;
   return {
     cardDelayMs,

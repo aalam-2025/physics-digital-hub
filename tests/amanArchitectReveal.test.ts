@@ -15,7 +15,7 @@ import { getMemberDesignation, getMemberIdentityProfile } from '../src/lib/teamR
 test('Aman Architect reveal defines THE ARCHITECT OF LIGHT five-act choreography inside member 01 window', () => {
   assert.equal(AMAN_ARCHITECT_CODE, '01');
   assert.equal(AMAN_ARCHITECT_NAME, 'Aman Alam');
-  assert.equal(AMAN_ARCHITECT_DESIGNATION, 'TECH LEADER');
+  assert.equal(AMAN_ARCHITECT_DESIGNATION, 'AI & TECH LEADER');
   assert.equal(AMAN_ARCHITECT_THEME_TITLE, 'THE ARCHITECT OF LIGHT');
 
   const summary = getAmanArchitectTimingSummary();
@@ -34,7 +34,6 @@ test('Aman Architect reveal defines THE ARCHITECT OF LIGHT five-act choreography
   assert.equal(techLeader.id, 'tech-leader-arrival');
   assert.equal(flagship.id, 'flagship-identity');
 
-  // Mechanical assembly starts early, precedes signature name, which precedes TECH LEADER arrival
   assert.ok(awakening.startMs === 0);
   assert.ok(assembly.startMs < signatureName.startMs);
   assert.equal(signatureName.startMs, spec.nameRevealOffsetMs);
@@ -57,14 +56,14 @@ test('isAmanArchitectReveal scopes Stage 2 Refinement 4 strictly to 01 Aman Alam
   }
 });
 
-test('members 02-08 designations, profiles, and sequential order remain untouched', () => {
-  assert.equal(getMemberDesignation('01')?.label, 'TECH LEADER');
+test('members 02-06 designations, profiles, and sequential order remain untouched', () => {
+  assert.equal(getMemberDesignation('01')?.label, 'AI & TECH LEADER');
   assert.equal(getMemberDesignation('02')?.label, 'PROJECT LEADER');
-  assert.equal(getMemberDesignation('03')?.label, 'TECH LEADER');
+  assert.equal(getMemberDesignation('03')?.label, 'SPONSOR');
 
   assert.equal(getMemberIdentityProfile('02').variant, 'abhirup-project-crown');
   assert.equal(getMemberIdentityProfile('03').variant, 'anik-tech-crown');
   assert.equal(getMemberRevealSpec('02').concept, 'golden-solar-crown');
   assert.equal(getMemberRevealSpec('03').concept, 'orbital-emergence');
-  assert.equal(getMemberRevealSpec('08').concept, 'particle-finale');
+  assert.equal(getMemberRevealSpec('06').concept, 'radiant-precision');
 });

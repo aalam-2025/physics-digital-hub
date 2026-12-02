@@ -10,6 +10,7 @@ import {
   computeMembersGuidancePlacement,
   createWelcomeGuidanceScheduler,
   detectGuidanceInputMode,
+  getCompactCloudTargetWidth,
   getGuidanceMessage,
   getMembersGuidanceMessage,
   getWelcomeGuidanceMessage,
@@ -85,7 +86,7 @@ test('Screen 01 Welcome guidance cloud appears strictly after 5,000 ms delay', (
   assert.deepEqual(scheduler.getState(), { visible: true, dismissed: false, pending: false });
 });
 
-test('Screen 02 guidance cloud starts its 5,000 ms delay strictly after all 8 member reveals finish (no premature appearance)', () => {
+test('Screen 02 guidance cloud starts its 5,000 ms delay strictly after all 6 member reveals finish (no premature appearance)', () => {
   assert.equal(MEMBERS_GUIDANCE_DELAY_MS, 5000);
   const harness = createFakeTimerHarness();
   const reveals: boolean[] = [];
@@ -146,7 +147,7 @@ test('Screen 02 guidance cloud starts its 5,000 ms delay strictly after all 8 me
     assert.notEqual(stepMs, null);
   }
 
-  // Immediately upon 08 Khushi Rawani finishing, sequence is complete, cloud is NOT visible yet, and 5,000 ms timer is pending
+  // Immediately upon 06 Neha Kumari finishing, sequence is complete, cloud is NOT visible yet, and 5,000 ms timer is pending
   assert.ok(sequenceCompleteAtMs > 0);
   assert.deepEqual(reveals, []);
   assert.deepEqual(membersScheduler.getState(), { visible: false, dismissed: false, pending: true });
@@ -253,7 +254,12 @@ test('repeated start calls cannot schedule duplicate guidance timers or duplicat
   assert.deepEqual(reveals, [true]);
 });
 
-test('responsive placement avoids overlapping 3D Solar Tracker on Screen 01 and cards/tags/footer on Screen 02', () => {
+test('responsive compact sizing & placement avoids overlapping 3D Solar Tracker on Screen 01 and cards/tags/footer on Screen 02', () => {
+  assert.ok(getCompactCloudTargetWidth(1440) >= 190 && getCompactCloudTargetWidth(1440) <= 220);
+  assert.ok(getCompactCloudTargetWidth(768) >= 170 && getCompactCloudTargetWidth(768) <= 190);
+  assert.ok(getCompactCloudTargetWidth(390) >= 150 && getCompactCloudTargetWidth(390) <= 175);
+  assert.ok(getCompactCloudTargetWidth(360) >= 140 && getCompactCloudTargetWidth(360) <= 160);
+
   const desktop = computeGuidancePlacement({
     viewportWidth: 1440,
     viewportHeight: 900,
@@ -263,7 +269,7 @@ test('responsive placement avoids overlapping 3D Solar Tracker on Screen 01 and 
     footerRect: rect(72, 850, 1296, 20),
   });
   assert.equal(desktop.placement, 'right');
-  assert.ok(desktop.maxWidth >= 250 && desktop.maxWidth <= 344);
+  assert.ok(desktop.maxWidth >= 190 && desktop.maxWidth <= 220);
 
   const tablet = computeGuidancePlacement({
     viewportWidth: 768,
@@ -274,6 +280,7 @@ test('responsive placement avoids overlapping 3D Solar Tracker on Screen 01 and 
     footerRect: rect(38, 980, 692, 20),
   });
   assert.equal(tablet.placement, 'below');
+  assert.ok(tablet.maxWidth >= 170 && tablet.maxWidth <= 190);
 
   const mobile = computeGuidancePlacement({
     viewportWidth: 390,
@@ -285,6 +292,19 @@ test('responsive placement avoids overlapping 3D Solar Tracker on Screen 01 and 
   });
   assert.equal(mobile.placement, 'below');
   assert.equal(mobile.compact, true);
+  assert.ok(mobile.maxWidth >= 150 && mobile.maxWidth <= 175);
+
+  const narrowMobile = computeGuidancePlacement({
+    viewportWidth: 360,
+    viewportHeight: 780,
+    copyRect: rect(14, 70, 332, 320),
+    buttonRect: rect(14, 330, 198, 46),
+    artRect: rect(14, 410, 332, 224),
+    footerRect: rect(14, 740, 332, 20),
+  });
+  assert.equal(narrowMobile.placement, 'below');
+  assert.equal(narrowMobile.compact, true);
+  assert.ok(narrowMobile.maxWidth >= 140 && narrowMobile.maxWidth <= 160);
 
   // Screen 02 desktop placement beside centered WATCH PROJECT EXPLANATION button
   const membersDesktop = computeMembersGuidancePlacement({
@@ -296,10 +316,14 @@ test('responsive placement avoids overlapping 3D Solar Tracker on Screen 01 and 
     footerRect: rect(72, 850, 1296, 20),
   });
   assert.equal(membersDesktop.placement, 'right');
-  assert.ok(membersDesktop.maxWidth >= 274 && membersDesktop.maxWidth <= 346);
+  assert.ok(membersDesktop.maxWidth >= 190 && membersDesktop.maxWidth <= 220);
 
   // Screen 02 tablet (768), mobile (390), and narrow mobile (360) stack cleanly below CTA
-  for (const width of [768, 390, 360]) {
+  for (const [width, minW, maxW] of [
+    [768, 170, 190],
+    [390, 150, 175],
+    [360, 140, 160],
+  ] as const) {
     const membersNarrow = computeMembersGuidancePlacement({
       viewportWidth: width,
       viewportHeight: 844,
@@ -309,10 +333,11 @@ test('responsive placement avoids overlapping 3D Solar Tracker on Screen 01 and 
       footerRect: rect(18, 790, width - 36, 20),
     });
     assert.equal(membersNarrow.placement, 'below');
+    assert.ok(membersNarrow.maxWidth >= minW && membersNarrow.maxWidth <= maxW);
   }
 
-  assert.equal(rectsIntersect(rect(72, 550, 290, 120), rect(720, 140, 640, 520), 12), false);
-  assert.equal(rectsIntersect(rect(18, 410, 330, 108), rect(18, 540, 354, 275), 12), false);
+  assert.equal(rectsIntersect(rect(72, 550, 214, 114), rect(720, 140, 640, 520), 12), false);
+  assert.equal(rectsIntersect(rect(18, 410, 170, 90), rect(18, 540, 354, 275), 12), false);
 });
 
 test('genuine fluffy multi-lobe cumulus cloud silhouette and shared button/cloud components stay wired cleanly', () => {

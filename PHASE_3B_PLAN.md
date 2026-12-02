@@ -19,7 +19,7 @@ Create a premium, cinematic, solar-technology-inspired visual experience across 
 
 ### Public experience
 - Welcome screen: refined solar lighting, title treatment, orbit accents, and existing Solar Tracker illustration.
-- Team Showcase: eight premium member cards, 3D pointer response, solar spotlight treatment, solar information marquee, and staged text-scramble reveals for the main heading and all eight names.
+- Team Showcase: six premium member cards (`01`–`06`), 3D pointer response, solar spotlight treatment, solar information marquee, and staged cinematic reveals for the main heading and all six names.
 - The Team Showcase scramble effect resolves every name to its exact text; it does not continuously scramble or leave text distorted. Reduced-motion preference presents the final text immediately.
 - Main video experience: enhanced public header, video frame, and Like/Comments/Download controls.
 
@@ -50,9 +50,9 @@ Create a premium, cinematic, solar-technology-inspired visual experience across 
 
 ## Functionality and security explicitly preserved
 
-- Exact eight-member roster and approved order/codes.
+- Exact six-member roster (`01`–`06`) and approved order/codes.
 - Aman Alam remains the sole `admin`.
-- Abhirup Baru remains a `member` in the database and receives only the Project Leader display designation.
+- Abhirup Baru (`PROJECT LEADER`) and Anik Ghosh (`SPONSOR`) remain `member` accounts in the database and receive display-only designations.
 - Shared-password gate, individual Supabase Auth accounts, signed gate token, and sign-out behaviour.
 - Supabase schema/migrations, RLS, Edge Functions, analytics, comments, Likes, exports, and admin backup.
 - Existing role enforcement in `member-api` and frontend role-based controls.
@@ -84,18 +84,18 @@ The package's `prebuild` hook runs project verification before the Vite build. A
 ## Live acceptance checklist
 
 - [ ] Welcome screen and project illustration render at desktop and mobile widths.
-- [ ] Team Showcase shows all eight names in the approved order and Abhirup's badge.
-- [ ] Team heading and member names resolve from scrambled glyphs to exact readable text.
+- [ ] Team Showcase shows all six names (`01`–`06`) in the approved order, with Abhirup's `PROJECT LEADER` badge and Anik's `SPONSOR` badge.
+- [ ] Team heading and member names resolve to exact readable text.
 - [ ] Scramble is immediate/static when reduced motion is enabled.
 - [ ] Solar Spark bursts appear for pointer/touch/keyboard activations without blocking controls.
 - [ ] No particle effect appears when reduced motion is enabled.
 - [ ] Shared-password wrong entry displays friendly inline feedback, not raw Supabase transport text.
 - [ ] Individual-password wrong entry displays friendly inline feedback, not raw Supabase transport text.
 - [ ] Rate-limit and service-unavailable responses display appropriate friendly messages.
-- [ ] All eight accounts still sign in and land on the correct profile.
+- [ ] All six accounts sign in and land on the correct profile; retired account access is blocked.
 - [ ] Administrator and Project Member controls/permissions remain unchanged.
-- [ ] Public Likes, comments, downloads, Vimeo player and visitor journey still work.
-- [ ] Dashboard Overview, Comments, Video & Updates, Analytics, and Members tabs work.
+- [ ] Public Likes, comments, downloads, provider-independent video stage, and visitor journey still work.
+- [ ] Dashboard Overview, Comments, Project Video Manager (admin-only), Analytics, and Members tabs work.
 - [ ] Desktop, tablet, and mobile layouts have no clipping or horizontal overflow.
 - [ ] `npm.cmd run verify`, `npm.cmd run typecheck`, and `npm.cmd run build` pass in the user environment.
 - [ ] Render deployment and live acceptance testing pass.

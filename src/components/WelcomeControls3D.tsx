@@ -5,6 +5,7 @@ import {
   computeGuidancePlacement,
   computeMembersGuidancePlacement,
   detectGuidanceInputMode,
+  getCompactCloudTargetWidth,
   getGuidanceMessage,
   rectsIntersect,
   type GuidanceInputMode,
@@ -25,28 +26,28 @@ function toLayoutRect(rect: DOMRect): LayoutRect {
 }
 
 /**
- * Genuine fluffy multi-lobe cumulus cloud silhouette (☁️) with smooth
- * cubic transitions across naturally varied domes and a softly billowing base.
+ * Compact genuine fluffy multi-lobe cumulus cloud silhouette (☁️) with smooth
+ * cubic transitions across 6 rounded domes and a generous central text belly.
  */
 export const CLOUD_SILHOUETTE_SPEC = {
-  viewBox: '0 0 360 156',
+  viewBox: '0 0 260 138',
   lobeCount: 6,
   outerPath:
-    'M 66 130 ' +
-    'C 34 130 18 110 22 86 ' +
-    'C 25 67 45 55 67 58 ' +
-    'C 72 34 96 19 125 27 ' +
-    'C 141 9 178 7 202 24 ' +
-    'C 224 12 260 19 275 43 ' +
-    'C 302 39 329 54 336 79 ' +
-    'C 343 105 324 129 290 130 ' +
-    'C 262 136 236 135 212 131 ' +
-    'C 184 138 152 138 126 131 ' +
-    'C 100 135 79 134 66 130 Z',
+    'M 48 119 ' +
+    'C 21 119 10 100 14 77 ' +
+    'C 17 56 34 43 54 46 ' +
+    'C 57 24 80 14 105 22 ' +
+    'C 118 8 148 8 164 22 ' +
+    'C 183 12 212 20 220 43 ' +
+    'C 240 42 252 60 248 85 ' +
+    'C 245 107 228 120 202 120 ' +
+    'C 181 126 158 125 138 121 ' +
+    'C 116 127 92 127 72 121 ' +
+    'C 58 124 52 121 48 119 Z',
   rimHighlightPaths: {
-    leftDome: 'M 74 52 C 81 36 100 26 122 30',
-    crownDome: 'M 139 23 C 157 13 185 13 202 25',
-    solarCrest: 'M 216 25 C 237 19 258 27 270 43',
+    leftDome: 'M 58 41 C 64 27 80 19 99 23',
+    crownDome: 'M 114 18 C 128 11 149 11 163 20',
+    solarCrest: 'M 174 21 C 191 16 208 23 216 38',
   },
 } as const;
 
@@ -131,7 +132,7 @@ export function WelcomeTeamButton3D({
     <SolarNavigationButton3D
       label="MEET THE TEAM"
       descriptionId="welcome-team-cta-desc"
-      descriptionText="Team Showcase navigation. Manually advance to the eight-member team showcase and project explanation video."
+      descriptionText="Team Showcase navigation. Manually advance to the six-member team showcase and project explanation video."
       onActivate={onActivate}
       disabled={disabled}
       buttonRef={buttonRef}
@@ -209,7 +210,7 @@ export function FloatingCloudGuidance3D({
     const desktopThreshold = screenVariant === 'members' ? 1040 : 980;
     return {
       placement: initialWidth >= desktopThreshold ? 'right' : 'below',
-      maxWidth: initialWidth >= desktopThreshold ? 336 : 334,
+      maxWidth: getCompactCloudTargetWidth(initialWidth),
       compact: initialWidth <= 420 || initialHeight <= 700,
     };
   });
@@ -463,48 +464,48 @@ export function FloatingCloudGuidance3D({
                 <clipPath id={clipId}>
                   <path d={CLOUD_SILHOUETTE_SPEC.outerPath} />
                 </clipPath>
-                <linearGradient id={rearShadowId} x1="40" y1="24" x2="310" y2="146" gradientUnits="userSpaceOnUse">
+                <linearGradient id={rearShadowId} x1="28" y1="20" x2="232" y2="128" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#9ed7ff" stopOpacity="0.28" />
                   <stop offset="55%" stopColor="#589ad6" stopOpacity="0.34" />
                   <stop offset="100%" stopColor="#091a32" stopOpacity="0.58" />
                 </linearGradient>
-                <linearGradient id={bodyGradId} x1="168" y1="12" x2="186" y2="138" gradientUnits="userSpaceOnUse">
+                <linearGradient id={bodyGradId} x1="126" y1="10" x2="136" y2="125" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#ffffff" stopOpacity="0.985" />
-                  <stop offset="46%" stopColor="#f3f8ff" stopOpacity="0.965" />
-                  <stop offset="82%" stopColor="#e2effc" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#cbe0f5" stopOpacity="0.94" />
+                  <stop offset="46%" stopColor="#f3f8ff" stopOpacity="0.97" />
+                  <stop offset="82%" stopColor="#e3effc" stopOpacity="0.955" />
+                  <stop offset="100%" stopColor="#cce1f6" stopOpacity="0.94" />
                 </linearGradient>
-                <radialGradient id={lobeLeftId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(102 48) rotate(12) scale(64 38)">
+                <radialGradient id={lobeLeftId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(76 42) rotate(12) scale(46 32)">
                   <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
                   <stop offset="58%" stopColor="#eef7ff" stopOpacity="0.45" />
                   <stop offset="100%" stopColor="#d9ebfb" stopOpacity="0" />
                 </radialGradient>
-                <radialGradient id={lobeCrownId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(168 34) rotate(-4) scale(76 42)">
+                <radialGradient id={lobeCrownId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(132 32) rotate(-4) scale(56 36)">
                   <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
                   <stop offset="55%" stopColor="#f7fbff" stopOpacity="0.52" />
                   <stop offset="100%" stopColor="#e1f0ff" stopOpacity="0" />
                 </radialGradient>
-                <radialGradient id={lobeRightId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(254 50) rotate(15) scale(62 38)">
+                <radialGradient id={lobeRightId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(192 44) rotate(14) scale(44 31)">
                   <stop offset="0%" stopColor="#fffaf0" stopOpacity="0.88" />
                   <stop offset="54%" stopColor="#eef5fc" stopOpacity="0.4" />
                   <stop offset="100%" stopColor="#dbeaf8" stopOpacity="0" />
                 </radialGradient>
-                <linearGradient id={undersideShadeId} x1="180" y1="98" x2="180" y2="140" gradientUnits="userSpaceOnUse">
+                <linearGradient id={undersideShadeId} x1="130" y1="90" x2="130" y2="128" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#b9d4ee" stopOpacity="0" />
-                  <stop offset="55%" stopColor="#9abfe4" stopOpacity="0.24" />
-                  <stop offset="100%" stopColor="#729fce" stopOpacity="0.44" />
+                  <stop offset="55%" stopColor="#9abfe4" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#729fce" stopOpacity="0.42" />
                 </linearGradient>
-                <radialGradient id={centerCalmId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 86) scale(112 39)">
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.92" />
-                  <stop offset="72%" stopColor="#f6faff" stopOpacity="0.65" />
+                <radialGradient id={centerCalmId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(131 74) scale(86 35)">
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+                  <stop offset="74%" stopColor="#f6faff" stopOpacity="0.72" />
                   <stop offset="100%" stopColor="#eef6fe" stopOpacity="0" />
                 </radialGradient>
-                <linearGradient id={rimBlueId} x1="30" y1="24" x2="210" y2="96" gradientUnits="userSpaceOnUse">
+                <linearGradient id={rimBlueId} x1="22" y1="20" x2="152" y2="82" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#9ce5ff" stopOpacity="0.85" />
                   <stop offset="55%" stopColor="#ffffff" stopOpacity="0.9" />
                   <stop offset="100%" stopColor="#8bd4ff" stopOpacity="0.45" />
                 </linearGradient>
-                <linearGradient id={rimGoldId} x1="196" y1="16" x2="322" y2="80" gradientUnits="userSpaceOnUse">
+                <linearGradient id={rimGoldId} x1="145" y1="14" x2="236" y2="68" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#fff8e3" stopOpacity="0.82" />
                   <stop offset="52%" stopColor="#ffd995" stopOpacity="0.72" />
                   <stop offset="100%" stopColor="#bde6ff" stopOpacity="0.48" />
@@ -512,16 +513,16 @@ export function FloatingCloudGuidance3D({
               </defs>
 
               {/* Layer 1: Soft dimensional dark-navy & misty-blue atmospheric depth behind cloud */}
-              <g transform="translate(0, 8)" opacity="0.72">
-                <path d={CLOUD_SILHOUETTE_SPEC.outerPath} fill="#041020" fillOpacity="0.46" />
+              <g transform="translate(0, 6.5)" opacity="0.7">
+                <path d={CLOUD_SILHOUETTE_SPEC.outerPath} fill="#041020" fillOpacity="0.44" />
               </g>
-              <g transform="translate(0, 4.5)">
+              <g transform="translate(0, 3.6)">
                 <path
                   d={CLOUD_SILHOUETTE_SPEC.outerPath}
                   fill={`url(#${rearShadowId})`}
                   stroke="#90d6ff"
-                  strokeOpacity="0.22"
-                  strokeWidth="7"
+                  strokeOpacity="0.2"
+                  strokeWidth="5"
                   strokeLinejoin="round"
                 />
               </g>
@@ -531,37 +532,37 @@ export function FloatingCloudGuidance3D({
                 d={CLOUD_SILHOUETTE_SPEC.outerPath}
                 fill={`url(#${bodyGradId})`}
                 stroke="rgba(230, 244, 255, 0.92)"
-                strokeWidth="1.5"
+                strokeWidth="1.25"
                 strokeLinejoin="round"
               />
 
               {/* Layer 3-5: Clipped volumetric puff highlights, underside shading & calm text zone */}
               <g clipPath={`url(#${clipId})`}>
-                <ellipse cx="102" cy="48" rx="64" ry="38" fill={`url(#${lobeLeftId})`} />
-                <ellipse cx="168" cy="34" rx="76" ry="42" fill={`url(#${lobeCrownId})`} />
-                <ellipse cx="254" cy="50" rx="62" ry="38" fill={`url(#${lobeRightId})`} />
-                <rect x="16" y="96" width="328" height="46" fill={`url(#${undersideShadeId})`} />
-                <ellipse cx="180" cy="86" rx="112" ry="39" fill={`url(#${centerCalmId})`} />
+                <ellipse cx="76" cy="42" rx="46" ry="32" fill={`url(#${lobeLeftId})`} />
+                <ellipse cx="132" cy="32" rx="56" ry="36" fill={`url(#${lobeCrownId})`} />
+                <ellipse cx="192" cy="44" rx="44" ry="31" fill={`url(#${lobeRightId})`} />
+                <rect x="10" y="90" width="240" height="42" fill={`url(#${undersideShadeId})`} />
+                <ellipse cx="131" cy="74" rx="86" ry="35" fill={`url(#${centerCalmId})`} />
               </g>
 
               {/* Layer 6: Delicate misty electric-blue & subtle solar-gold sunlit lobe rims */}
               <path
                 d={CLOUD_SILHOUETTE_SPEC.rimHighlightPaths.leftDome}
                 stroke={`url(#${rimBlueId})`}
-                strokeWidth="2.1"
+                strokeWidth="1.75"
                 strokeLinecap="round"
               />
               <path
                 d={CLOUD_SILHOUETTE_SPEC.rimHighlightPaths.crownDome}
                 stroke="#ffffff"
                 strokeOpacity="0.92"
-                strokeWidth="2.2"
+                strokeWidth="1.85"
                 strokeLinecap="round"
               />
               <path
                 d={CLOUD_SILHOUETTE_SPEC.rimHighlightPaths.solarCrest}
                 stroke={`url(#${rimGoldId})`}
-                strokeWidth="2"
+                strokeWidth="1.7"
                 strokeLinecap="round"
               />
             </svg>

@@ -135,6 +135,18 @@ export function rectsIntersect(a: LayoutRect, b: LayoutRect, marginPx = 4): bool
 }
 
 /**
+ * Returns the compact target width (px) for the fluffy guidance cloud across
+ * desktop, tablet, mobile, and narrow mobile breakpoints while maintaining
+ * crisp multi-line text legibility.
+ */
+export function getCompactCloudTargetWidth(viewportWidth: number): number {
+  if (viewportWidth >= 980) return 214;
+  if (viewportWidth >= 640) return 186;
+  if (viewportWidth >= 381) return 170;
+  return 158;
+}
+
+/**
  * Computes responsive, overlap-free guidance cloud placement on Screen 01 using
  * real element measurements so the fluffy cloud never encroaches on the
  * 3D Solar Tracker, Sun, heading, button, or bottom stage bar.
@@ -146,18 +158,19 @@ export function computeGuidancePlacement(input: GuidanceLayoutInput): GuidancePl
   const rightUpperBound = Math.min(input.copyRect.right, artLeftBound);
   const availableRightWidth = rightUpperBound - (input.buttonRect.right + gapPx);
   const compact = input.viewportWidth <= 420 || input.viewportHeight <= 700;
+  const targetWidth = getCompactCloudTargetWidth(input.viewportWidth);
 
-  if (input.viewportWidth >= 980 && availableRightWidth >= 250) {
+  if (input.viewportWidth >= 980 && availableRightWidth >= 190) {
     return {
       placement: 'right',
-      maxWidth: Math.min(344, Math.floor(availableRightWidth)),
+      maxWidth: Math.min(targetWidth, Math.floor(availableRightWidth)),
       compact,
     };
   }
 
-  const maxBelowWidth = Math.max(
-    240,
-    Math.min(344, Math.floor(input.copyRect.width)),
+  const maxBelowWidth = Math.min(
+    targetWidth,
+    Math.max(148, Math.floor(input.copyRect.width)),
   );
   return {
     placement: 'below',
@@ -174,7 +187,7 @@ export function computeGuidancePlacement(input: GuidanceLayoutInput): GuidancePl
 export function computeMembersGuidancePlacement(
   input: MembersGuidanceLayoutInput,
 ): GuidancePlacementResult {
-  const gapPx = 22;
+  const gapPx = 20;
   const stageSafetyMargin = 16;
   const rightBoundary = Math.min(
     input.stageRect.right - stageSafetyMargin,
@@ -182,18 +195,19 @@ export function computeMembersGuidancePlacement(
   );
   const availableRightWidth = rightBoundary - (input.buttonRect.right + gapPx);
   const compact = input.viewportWidth <= 420 || input.viewportHeight <= 700;
+  const targetWidth = getCompactCloudTargetWidth(input.viewportWidth);
 
-  if (input.viewportWidth >= 1040 && availableRightWidth >= 274) {
+  if (input.viewportWidth >= 1040 && availableRightWidth >= 190) {
     return {
       placement: 'right',
-      maxWidth: Math.min(346, Math.floor(availableRightWidth)),
+      maxWidth: Math.min(targetWidth, Math.floor(availableRightWidth)),
       compact,
     };
   }
 
-  const maxBelowWidth = Math.max(
-    248,
-    Math.min(348, Math.floor(input.stageRect.width)),
+  const maxBelowWidth = Math.min(
+    targetWidth,
+    Math.max(148, Math.floor(input.stageRect.width)),
   );
   return {
     placement: 'below',

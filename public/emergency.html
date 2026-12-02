@@ -16,7 +16,7 @@
     <h1>PHYSICS DIGITAL HUB</h1>
     <p>The main project page is temporarily unavailable. Use these direct Dual Axis Solar Tracker explainer-video links instead.</p>
     <div class="links">
-      <a id="vimeo" target="_blank" rel="noreferrer" hidden>WATCH SOLAR TRACKER EXPLAINER ON VIMEO ↗</a>
+      <a id="video" target="_blank" rel="noreferrer" hidden>WATCH SOLAR TRACKER EXPLAINER ↗</a>
       <a id="download" class="secondary" target="_blank" rel="noreferrer" hidden>DOWNLOAD SOLAR TRACKER EXPLAINER ↗</a>
     </div>
     <div id="notice" class="notice" hidden>Direct video links have not been added to this fallback page yet. The main website may still be available.</div>
@@ -24,22 +24,21 @@
   </main>
   <script>
     fetch('/emergency-links.json', { cache: 'no-store' }).then((response) => response.json()).then((data) => {
-      const vimeo = document.getElementById('vimeo');
+      const video = document.getElementById('video');
       const download = document.getElementById('download');
-      let safeVimeoUrl = '';
-      if (typeof data.vimeoUrl === 'string') {
+      if (typeof data.videoUrl === 'string') {
         try {
-          const candidate = new URL(data.vimeoUrl);
-          if (candidate.protocol === 'https:' && ['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'].includes(candidate.hostname.toLowerCase())) safeVimeoUrl = candidate.href;
+          const candidate = new URL(data.videoUrl);
+          if (candidate.protocol === 'https:') { video.href = candidate.href; video.hidden = false; }
         } catch { /* Ignore malformed fallback URLs. */ }
       }
-      if (!safeVimeoUrl && typeof data.vimeoId === 'string' && /^\d{5,20}$/.test(data.vimeoId)) {
-        const hash = typeof data.vimeoHash === 'string' && /^[a-zA-Z0-9]{4,64}$/.test(data.vimeoHash) ? data.vimeoHash : '';
-        safeVimeoUrl = `https://vimeo.com/${data.vimeoId}${hash ? `/${hash}` : ''}`;
+      if (typeof data.mp4DownloadUrl === 'string') {
+        try {
+          const candidate = new URL(data.mp4DownloadUrl);
+          if (candidate.protocol === 'https:') { download.href = candidate.href; download.hidden = false; }
+        } catch { /* Ignore malformed fallback URLs. */ }
       }
-      if (safeVimeoUrl) { vimeo.href = safeVimeoUrl; vimeo.hidden = false; }
-      if (typeof data.mp4DownloadUrl === 'string') { try { const candidate = new URL(data.mp4DownloadUrl); if (candidate.protocol === 'https:' && ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'].includes(candidate.hostname.toLowerCase())) { download.href = candidate.href; download.hidden = false; } } catch { /* Ignore malformed fallback URLs. */ } }
-      if (vimeo.hidden && download.hidden) document.getElementById('notice').hidden = false;
+      if (video.hidden && download.hidden) document.getElementById('notice').hidden = false;
     }).catch(() => { document.getElementById('notice').hidden = false; });
   </script>
 </body>

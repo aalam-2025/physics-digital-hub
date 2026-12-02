@@ -57,32 +57,29 @@ function createDeterministicTimerHarness(initialNow = 0) {
   };
 }
 
-test('sequence preserves exact eight-member order with eight distinct reveal concepts', () => {
+test('sequence preserves exact six-member order with six distinct reveal concepts', () => {
   const expectedNames = [
     'Aman Alam',
     'Abhirup Baru',
     'Anik Ghosh',
-    'Saheb Mukherjee',
     'Sandipan Mukherjee',
     'Ananya Gope',
     'Neha Kumari',
-    'Khushi Rawani',
   ];
 
-  assert.equal(MEMBER_CINEMATIC_SEQUENCE.length, 8);
+  assert.equal(MEMBER_CINEMATIC_SEQUENCE.length, 6);
   assert.deepEqual(
     MEMBER_CINEMATIC_SEQUENCE.map((item) => item.name),
     expectedNames,
   );
   assert.deepEqual(
     MEMBER_CINEMATIC_SEQUENCE.map((item) => item.code),
-    ['01', '02', '03', '04', '05', '06', '07', '08'],
+    ['01', '02', '03', '04', '05', '06'],
   );
 
   const uniqueConcepts = new Set(MEMBER_CINEMATIC_SEQUENCE.map((item) => item.concept));
-  assert.equal(uniqueConcepts.size, 8, 'Every member must have an individual reveal concept');
+  assert.equal(uniqueConcepts.size, 6, 'Every member must have an individual reveal concept');
 
-  // Top three flagship concepts are completely distinct, with Abhirup crowned longest
   assert.equal(getMemberRevealSpec('01').concept, 'solar-tech-awakening');
   assert.equal(getMemberRevealSpec('02').concept, 'golden-solar-crown');
   assert.equal(getMemberRevealSpec('03').concept, 'orbital-emergence');
@@ -100,12 +97,10 @@ test('sequential progression introduces members one by one while keeping complet
     harness.now,
   );
 
-  // Initial state leaves all waiting cleanly
   const initial = createInitialSnapshot();
-  assert.deepEqual(initial.phases, Array(8).fill('waiting'));
-  assert.deepEqual(initial.tagVisible, Array(8).fill(false));
+  assert.deepEqual(initial.phases, Array(6).fill('waiting'));
+  assert.deepEqual(initial.tagVisible, Array(6).fill(false));
 
-  // Start introduces 01 Aman Alam only
   assert.equal(director.start(), true);
   assert.equal(director.start(), false, 'Duplicate start must be ignored');
 
@@ -119,18 +114,14 @@ test('sequential progression introduces members one by one while keeping complet
     'waiting',
     'waiting',
     'waiting',
-    'waiting',
-    'waiting',
   ]);
   assert.equal(snap.tagVisible[0], false);
 
-  // Aman's TECH LEADER tag unlocks at 1620ms while Aman stays introducing
   harness.advanceBy(1620);
   snap = director.getSnapshot();
   assert.equal(snap.activeIndex, 0);
   assert.equal(snap.tagVisible[0], true);
 
-  // At 2650ms total, 01 Aman settles permanently and 02 Abhirup Baru begins Golden Solar Crown
   harness.advanceBy(1030);
   snap = director.getSnapshot();
   assert.equal(snap.activeIndex, 1);
@@ -140,12 +131,10 @@ test('sequential progression introduces members one by one while keeping complet
   assert.equal(snap.tagVisible[0], true);
   assert.equal(snap.tagVisible[1], false);
 
-  // At 1820ms into Abhirup's crown reveal, PROJECT LEADER seal descends
   harness.advanceBy(1820);
   snap = director.getSnapshot();
   assert.equal(snap.tagVisible[1], true);
 
-  // Complete Abhirup -> 03 Anik Ghosh Orbital Emergence
   harness.advanceBy(1130);
   snap = director.getSnapshot();
   assert.equal(snap.activeIndex, 2);
@@ -154,14 +143,14 @@ test('sequential progression introduces members one by one while keeping complet
   assert.equal(snap.phases[1], 'settled');
   assert.equal(snap.phases[2], 'introducing');
 
-  // Advance remaining steps cleanly through 08 Khushi Rawani finale
-  harness.advanceBy(2650 + 1550 * 4 + 1850);
+  // Advance remaining steps through 06 Neha Kumari finale
+  harness.advanceBy(2650 + 1550 * 3);
   snap = director.getSnapshot();
   assert.equal(snap.complete, true);
   assert.equal(snap.activeIndex, -1);
   assert.equal(snap.activeConcept, null);
-  assert.deepEqual(snap.phases, Array(8).fill('settled'));
-  assert.deepEqual(snap.tagVisible, [true, true, true, false, false, false, false, false]);
+  assert.deepEqual(snap.phases, Array(6).fill('settled'));
+  assert.deepEqual(snap.tagVisible, [true, true, true, false, false, false]);
   assert.equal(harness.activeCount(), 0);
 });
 
@@ -178,16 +167,14 @@ test('pause and resume preserve remaining step timing and tab visibility never c
   harness.advanceBy(1000);
   director.setPaused(true);
   assert.equal(director.getSnapshot().paused, true);
-  assert.equal(harness.activeCount(), 0, 'Paused director clears active timers');
+  assert.equal(harness.activeCount(), 0);
 
-  // Even 30 seconds passing while hidden must not advance the active member
   harness.advanceBy(30_000);
   assert.equal(director.getSnapshot().activeIndex, 0);
   assert.equal(director.getSnapshot().tagVisible[0], false);
 
   director.setPaused(false);
   assert.equal(director.getSnapshot().paused, false);
-  // Remaining tag offset is 620ms, remaining step duration is 1650ms
   harness.advanceBy(620);
   assert.equal(director.getSnapshot().tagVisible[0], true);
   harness.advanceBy(1030);
@@ -198,7 +185,7 @@ test('pause and resume preserve remaining step timing and tab visibility never c
   assert.equal(harness.activeCount(), 0);
 });
 
-test('completeImmediately reveals all eight cards and exact three leader tags at once', () => {
+test('completeImmediately reveals all six cards and exact three leader tags at once', () => {
   const harness = createDeterministicTimerHarness();
   let latest = createInitialSnapshot();
   const director = createMemberCinematicDirector(
@@ -216,7 +203,7 @@ test('completeImmediately reveals all eight cards and exact three leader tags at
   assert.equal(latest.complete, true);
   assert.equal(latest.started, true);
   assert.equal(latest.activeIndex, -1);
-  assert.deepEqual(latest.phases, Array(8).fill('settled'));
-  assert.deepEqual(latest.tagVisible, [true, true, true, false, false, false, false, false]);
+  assert.deepEqual(latest.phases, Array(6).fill('settled'));
+  assert.deepEqual(latest.tagVisible, [true, true, true, false, false, false]);
   assert.equal(harness.activeCount(), 0);
 });

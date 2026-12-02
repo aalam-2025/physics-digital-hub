@@ -57,11 +57,9 @@ const CONCEPT_EASING: Record<MemberRevealConcept, ScrollEasingKind> = {
   'solar-tech-awakening': 'precision',
   'golden-solar-crown': 'royal',
   'orbital-emergence': 'orbital',
-  'platinum-spotlight': 'precision',
   'chrome-light-trail': 'orbital',
   'floating-platinum': 'silk',
   'radiant-precision': 'precision',
-  'particle-finale': 'royal',
 };
 
 export function clamp(value: number, min: number, max: number): number {

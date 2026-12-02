@@ -72,6 +72,22 @@ function ProjectLeaderEmblem() {
   );
 }
 
+function SponsorEmblem() {
+  return (
+    <svg className="tag-3d-emblem" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <polygon
+        points="8,1.5 13.8,6.2 8,14.5 2.2,6.2"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+        fill="currentColor"
+        fillOpacity="0.22"
+      />
+      <path d="M2.6 6.2H13.4M8 1.6L6 6.2L8 14.2L10 6.2L8 1.6Z" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function DesignationTag3D({
   designation,
   revealConcept,
@@ -103,7 +119,13 @@ export function DesignationTag3D({
           <span className="tag-3d-extrusion" aria-hidden="true" />
           <span className="tag-3d-rim" aria-hidden="true" />
           <span className="tag-3d-face">
-            {designation.kind === 'project-leader' ? <ProjectLeaderEmblem /> : <TechLeaderEmblem />}
+            {designation.kind === 'project-leader' ? (
+              <ProjectLeaderEmblem />
+            ) : designation.kind === 'sponsor' ? (
+              <SponsorEmblem />
+            ) : (
+              <TechLeaderEmblem />
+            )}
             <span className="tag-3d-label">{designation.label}</span>
           </span>
         </div>
@@ -228,10 +250,6 @@ export function MemberCinematicIntroStage({
         </>
       )}
 
-      {concept === 'platinum-spotlight' && (
-        <span className="fx-saheb-spotlight" />
-      )}
-
       {concept === 'chrome-light-trail' && (
         <span className="fx-sandipan-chrome-trail" />
       )}
@@ -246,19 +264,6 @@ export function MemberCinematicIntroStage({
           <svg className="fx-stage-svg fx-neha-svg" viewBox="0 0 240 120" fill="none" preserveAspectRatio="none">
             <path d="M24 20H78M162 100H216" stroke="#d8eeff" strokeWidth="1" strokeOpacity="0.45" />
           </svg>
-        </>
-      )}
-
-      {concept === 'particle-finale' && (
-        <>
-          <span className="fx-khushi-ribbon" />
-          <span className="fx-khushi-motes">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
         </>
       )}
     </div>

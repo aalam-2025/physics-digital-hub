@@ -135,14 +135,14 @@ test('desktop short viewport transitions cleanly from Row 1 to Row 2 once withou
   assert.equal(row2Decision.shouldScroll, true);
   assert.ok(row2Decision.targetY > 0 && row2Decision.targetY <= 240);
 
-  // After viewport lands on targetY, members 05-08 in Row 2 require zero additional scroll
+  // After viewport lands on targetY, members 05-06 in Row 2 require zero additional scroll
   const settledViewport = { ...viewport, scrollY: row2Decision.targetY };
-  for (let i = 4; i < 8; i += 1) {
+  for (let i = 4; i < 6; i += 1) {
     const peerDecision = computeCinematicScrollTarget({
       memberIndex: i,
       spec: MEMBER_CINEMATIC_SEQUENCE[i],
       hasDesignation: false,
-      cardBox: box(590, 114, 60 + (i - 3) * 230, 220),
+      cardBox: box(590, 114, 60 + (i - 3) * 380, 360),
       rowGroupBox: row2Group,
       viewport: settledViewport,
     });
@@ -153,7 +153,7 @@ test('desktop short viewport transitions cleanly from Row 1 to Row 2 once withou
 test('mobile and narrow mobile reserve headroom for 3D designation tags and clamp within scroll boundaries', () => {
   const mobileViewport: ScrollViewportMetrics = { width: 390, height: 844, scrollY: 0, scrollHeight: 1580 };
   const abhirupBox = box(410, 108, 18, 354);
-  const khushiBox = box(1090, 94, 100, 185);
+  const nehaBox = box(1090, 94, 100, 185);
 
   const abhirupDecision = computeCinematicScrollTarget({
     memberIndex: 1,
@@ -165,19 +165,19 @@ test('mobile and narrow mobile reserve headroom for 3D designation tags and clam
   // Fits cleanly inside 844px at y=0, no unnecessary scroll yet
   assert.equal(abhirupDecision.shouldScroll, false);
 
-  // Narrow mobile puts 08 Khushi way below fold -> frames smoothly without exceeding maxScrollY (1580 - 780 = 800)
+  // Narrow mobile puts 06 Neha way below fold -> frames smoothly without exceeding maxScrollY (1580 - 780 = 800)
   const narrowViewport: ScrollViewportMetrics = { width: 360, height: 780, scrollY: 0, scrollHeight: 1580 };
-  const khushiNarrow = computeCinematicScrollTarget({
-    memberIndex: 7,
-    spec: MEMBER_CINEMATIC_SEQUENCE[7],
+  const nehaNarrow = computeCinematicScrollTarget({
+    memberIndex: 5,
+    spec: MEMBER_CINEMATIC_SEQUENCE[5],
     hasDesignation: false,
-    cardBox: khushiBox,
+    cardBox: nehaBox,
     viewport: narrowViewport,
   });
-  assert.equal(khushiNarrow.shouldScroll, true);
-  assert.ok(khushiNarrow.targetY <= narrowViewport.scrollHeight - narrowViewport.height);
-  assert.ok(khushiBox.top - 10 - khushiNarrow.targetY >= 26, 'Card top must stay clear of top viewport edge');
-  assert.ok(khushiBox.bottom + 14 - khushiNarrow.targetY <= narrowViewport.height - 32, 'Card bottom must stay clear of bottom edge');
+  assert.equal(nehaNarrow.shouldScroll, true);
+  assert.ok(nehaNarrow.targetY <= narrowViewport.scrollHeight - narrowViewport.height);
+  assert.ok(nehaBox.top - 10 - nehaNarrow.targetY >= 26, 'Card top must stay clear of top viewport edge');
+  assert.ok(nehaBox.bottom + 14 - nehaNarrow.targetY <= narrowViewport.height - 32, 'Card bottom must stay clear of bottom edge');
 
   // With designation tag at tight top margin, visualTop accounts for 28px floating 3D badge headroom
   const tagCard = box(920, 108, 18, 324);
@@ -192,7 +192,7 @@ test('mobile and narrow mobile reserve headroom for 3D designation tags and clam
   assert.ok(tagCard.top - 28 - tagDecision.targetY >= 26, 'Floating TECH LEADER badge must remain comfortably inside viewport');
 });
 
-test('CinematicScrollDirector coordinates easing, prevents duplicates, handles manual interruption & polite resume, and stops after member 08', () => {
+test('CinematicScrollDirector coordinates easing, prevents duplicates, handles manual interruption & polite resume, and stops after member 06', () => {
   const harness = createFakeScrollHarness({ width: 360, height: 780, scrollY: 0, scrollHeight: 1920 });
   const cardTops: Record<string, number> = {
     '01': 260,
@@ -201,8 +201,6 @@ test('CinematicScrollDirector coordinates easing, prevents duplicates, handles m
     '04': 710,
     '05': 880,
     '06': 1060,
-    '07': 1240,
-    '08': 1420,
   };
 
   const fakeCards = new Map<string, HTMLElement>();
@@ -222,7 +220,7 @@ test('CinematicScrollDirector coordinates easing, prevents duplicates, handles m
     adapter: harness.adapter,
   });
 
-  // Member 05 overflows 780px viewport -> smoothly begins following
+  // Member 04 overflows or sits near bottom; member 05 overflows 780px viewport -> smoothly begins following
   const d5 = director.followMember(4, MEMBER_CINEMATIC_SEQUENCE[4], false);
   assert.equal(d5.shouldScroll, true);
   assert.equal(director.getState(), 'following');
@@ -248,16 +246,16 @@ test('CinematicScrollDirector coordinates easing, prevents duplicates, handles m
   harness.stepFrame(200);
   assert.equal(harness.viewport().scrollY, userY);
 
-  // Next member arrives too soon during active manual interaction -> director politely yields
+  // Next request arrives too soon during active manual interaction -> director politely yields
   harness.advanceTime(400);
-  const d6DuringOverride = director.followMember(5, MEMBER_CINEMATIC_SEQUENCE[5], false);
-  assert.equal(d6DuringOverride.shouldScroll, false);
+  const d4DuringOverride = director.followMember(3, MEMBER_CINEMATIC_SEQUENCE[3], false);
+  assert.equal(d4DuringOverride.shouldScroll, false);
   assert.equal(director.getState(), 'interrupted-by-user');
 
-  // After manual quiet window expires and member 08 begins, auto-follow resumes cleanly
+  // After manual quiet window expires and member 06 begins, auto-follow resumes cleanly
   harness.advanceTime(MANUAL_RESUME_QUIET_MS + 100);
-  const d8 = director.followMember(7, MEMBER_CINEMATIC_SEQUENCE[7], false);
-  assert.equal(d8.shouldScroll, true);
+  const d6 = director.followMember(5, MEMBER_CINEMATIC_SEQUENCE[5], false);
+  assert.equal(d6.shouldScroll, true);
   assert.equal(director.getState(), 'following');
 
   // Completing sequence detaches listeners and stops following cleanly without jumping to top
@@ -287,7 +285,7 @@ test('reducedMotion disables auto-scrolling completely and cleanup detaches all 
 
   assert.equal(reducedDirector.getState(), 'reduced-motion');
   assert.equal(harness.listenerCount(), 0);
-  const decision = reducedDirector.followMember(7, MEMBER_CINEMATIC_SEQUENCE[7], false);
+  const decision = reducedDirector.followMember(5, MEMBER_CINEMATIC_SEQUENCE[5], false);
   assert.equal(decision.shouldScroll, false);
   assert.equal(harness.scrolledYHistory.length, 0);
 
@@ -298,7 +296,7 @@ test('reducedMotion disables auto-scrolling completely and cleanup detaches all 
     adapter: harness.adapter,
   });
   assert.ok(harness.listenerCount() > 0);
-  normalDirector.followMember(7, MEMBER_CINEMATIC_SEQUENCE[7], false);
+  normalDirector.followMember(5, MEMBER_CINEMATIC_SEQUENCE[5], false);
   assert.ok(harness.activeRafCount() > 0);
   normalDirector.cleanup();
   assert.equal(harness.activeRafCount(), 0);

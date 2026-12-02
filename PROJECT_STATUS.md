@@ -10,12 +10,12 @@
 ### Visual system
 - Introduced a coherent solar-technology visual treatment: midnight navy, graphite, warm amber/gold, technical blue, and soft white.
 - Refined the welcome, public video, Member Access, and private dashboard surfaces with more cinematic typography, soft lighting, polished borders, glass-like panels, and consistent component treatments.
-- Improved the five dashboard sections: Overview, Comments, Video & Updates, Analytics, and Members.
+- Improved the dashboard sections: Overview, Comments, Project Video Manager (admin-only, replacing the legacy Video & Updates form), Analytics, and Members.
 - Improved public header, project film frame, action controls, access modal, member-selection cards, input focus treatment, dashboard navigation, metrics, analytics panels, comments cards, and directory cards.
 
 ### Required special effects
 - **Solar Spark:** canvas-based gold/amber/white/blue particle bursts on pointer clicks/taps and keyboard activation. The canvas does not intercept input. The active particle count is capped; animation only runs while particles are alive; hidden-page particles are cleared; reduced-motion users do not receive particle movement.
-- **Solar Signal Resolve:** Team Showcase heading and all eight public member names animate from short-lived technical glyphs into their exact final text. The animation is staged and does not continuously scramble text. Reduced-motion users immediately see the final wording.
+- **Solar Signal Resolve:** Team Showcase heading and all six public member names animate cleanly into their exact final text. Reduced-motion users immediately see the final wording.
 - **Pointer spotlight and 3D response:** team cards, member-selection cards, dashboard metric cards, and dashboard panels use pointer-relative light and subtle perspective movement on suitable pointer devices.
 - **Solar marquee:** restrained technical-topic strip added to the Team Showcase.
 
@@ -25,10 +25,10 @@
 - The individual Supabase Auth invalid-credential condition is explicitly translated into a user-facing message. Other Auth service failures use a neutral availability message.
 - Error messages do not reveal raw Supabase/Edge Function transport strings or stack traces in the password forms.
 
-### Phase 3A preservation
-- The eight approved members, names, codes, and order are unchanged.
+### Controlled roster update & preservation
+- The approved six-member roster (`01`–`06`) preserves Saheb Mukherjee's prior removal, removes Khushi Rawani permanently, and keeps Anik Ghosh's visual designation as **SPONSOR**.
 - Aman Alam remains the sole database administrator.
-- Abhirup Baru remains a normal database `member` with the Project Leader display badge.
+- Abhirup Baru (Project Leader) and Anik Ghosh (Sponsor) remain normal database `member` accounts.
 - Existing authentication, database schema/migrations, RLS, Edge Functions, analytics, comments, Likes, export/backup operations, and dashboard role checks are preserved.
 - The current deployed shared gate setting **20 attempts / 60 seconds** has been carried into this source package. This prevents a future deployment from restoring the older 5/900 setting.
 
@@ -65,16 +65,16 @@
 ## Phase 3B acceptance checks
 
 - [ ] Desktop and mobile welcome screen visuals.
-- [ ] Team Showcase shows all eight members in the approved order.
-- [ ] Abhirup Baru's Project Leader badge remains correct.
-- [ ] Team heading and member names resolve from the scramble effect into exact text.
+- [ ] Team Showcase shows all six members (`01`–`06`) in the approved order with no gaps.
+- [ ] Abhirup Baru's **PROJECT LEADER** badge and Anik Ghosh's **SPONSOR** badge remain correct.
+- [ ] Team heading and member names resolve into exact text.
 - [ ] Reduced-motion setting immediately shows final readable text.
 - [ ] Solar Spark particle bursts appear on click/tap/keyboard activation without blocking interaction.
 - [ ] Reduced-motion setting disables particle movement.
 - [ ] Shared wrong-password attempt displays friendly inline text.
 - [ ] Individual wrong-password attempt displays friendly inline text.
 - [ ] Rate-limit and service failures display friendly non-technical feedback.
-- [ ] All eight individual accounts work.
+- [ ] All six individual accounts work and retired account access is rejected.
 - [ ] Administrator-only and Project Member permissions remain correct.
 - [ ] Public video, Like, comments, visitor journey, and MP4 link remain functional.
 - [ ] All five dashboard tabs work and are visually consistent.
@@ -84,4 +84,4 @@
 
 ## Scope boundaries
 
-Phase 3B is a visual and frontend-interaction upgrade. It does not introduce the separately planned later video upload/storage capability or other new backend product features. Those remain future phases.
+Phase 3B is a visual and frontend-interaction upgrade. Legacy third-party video embed integration has been completely removed so Screen 03 renders a clean provider-independent coming-soon stage (`ProjectVideoStage`), preparing the app cleanly for the future Supabase Storage MP4 upload/playback implementation (`video/mp4`, 45 MB limit) in a dedicated later phase.

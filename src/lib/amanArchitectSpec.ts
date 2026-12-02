@@ -16,13 +16,13 @@ export interface AmanRevealActSpec {
 
 export const AMAN_ARCHITECT_CODE = '01';
 export const AMAN_ARCHITECT_NAME = 'Aman Alam';
-export const AMAN_ARCHITECT_DESIGNATION = 'TECH LEADER';
+export const AMAN_ARCHITECT_DESIGNATION = 'AI & TECH LEADER';
 export const AMAN_ARCHITECT_THEME_TITLE = 'THE ARCHITECT OF LIGHT';
 
 /**
  * Pure choreography specification for 01 — Aman Alam ("THE ARCHITECT OF LIGHT").
  * All act windows align deterministically inside MEMBER_CINEMATIC_SEQUENCE[0] (2,650ms)
- * without introducing competing timers or changing sequential timing for members 02–08.
+ * without introducing competing timers or changing sequential timing for members 02–06.
  */
 export const AMAN_ARCHITECT_ACTS: readonly AmanRevealActSpec[] = [
   {

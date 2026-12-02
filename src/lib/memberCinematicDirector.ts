@@ -4,11 +4,9 @@ export type MemberRevealConcept =
   | 'solar-tech-awakening'
   | 'golden-solar-crown'
   | 'orbital-emergence'
-  | 'platinum-spotlight'
   | 'chrome-light-trail'
   | 'floating-platinum'
-  | 'radiant-precision'
-  | 'particle-finale';
+  | 'radiant-precision';
 
 export type MemberRevealPhase = 'waiting' | 'introducing' | 'settled';
 
@@ -70,15 +68,6 @@ export const MEMBER_CINEMATIC_SEQUENCE: readonly MemberRevealSpec[] = [
   },
   {
     code: '04',
-    name: 'Saheb Mukherjee',
-    tier: 'standard',
-    concept: 'platinum-spotlight',
-    durationMs: 1550,
-    nameRevealOffsetMs: 520,
-    tagRevealOffsetMs: null,
-  },
-  {
-    code: '05',
     name: 'Sandipan Mukherjee',
     tier: 'standard',
     concept: 'chrome-light-trail',
@@ -87,7 +76,7 @@ export const MEMBER_CINEMATIC_SEQUENCE: readonly MemberRevealSpec[] = [
     tagRevealOffsetMs: null,
   },
   {
-    code: '06',
+    code: '05',
     name: 'Ananya Gope',
     tier: 'standard',
     concept: 'floating-platinum',
@@ -96,21 +85,12 @@ export const MEMBER_CINEMATIC_SEQUENCE: readonly MemberRevealSpec[] = [
     tagRevealOffsetMs: null,
   },
   {
-    code: '07',
+    code: '06',
     name: 'Neha Kumari',
     tier: 'standard',
     concept: 'radiant-precision',
     durationMs: 1550,
     nameRevealOffsetMs: 520,
-    tagRevealOffsetMs: null,
-  },
-  {
-    code: '08',
-    name: 'Khushi Rawani',
-    tier: 'standard',
-    concept: 'particle-finale',
-    durationMs: 1850,
-    nameRevealOffsetMs: 640,
     tagRevealOffsetMs: null,
   },
 ] as const;
@@ -121,7 +101,7 @@ export function getMemberRevealSpec(code: string): MemberRevealSpec {
       code,
       name: '',
       tier: 'standard',
-      concept: 'platinum-spotlight',
+      concept: 'chrome-light-trail',
       durationMs: 1550,
       nameRevealOffsetMs: 520,
       tagRevealOffsetMs: null,
@@ -147,7 +127,7 @@ export function createInitialSnapshot(specs: readonly MemberRevealSpec[] = MEMBE
 }
 
 /**
- * Deterministic sequential cinematic reveal director for the eight Team Showcase members.
+ * Deterministic sequential cinematic reveal director for the six Team Showcase members.
  * Guarantees strict sequential progression, zero double-starts, retained settled cards,
  * coordinated floating tag timing for 01-03, clean pause/resume on tab visibility,
  * instant completion under reduced motion, and zero screen navigation side effects.
