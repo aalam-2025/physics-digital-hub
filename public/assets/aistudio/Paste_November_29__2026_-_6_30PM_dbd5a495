@@ -1,0 +1,1149 @@
+PHYSICS DIGITAL HUB V2.0
+
+STAGE 1 — VISUAL REFINEMENT
+
+ULTIMATE DUAL AXIS SOLAR TRACKER + CINEMATIC 3D SUN UPGRADE
+
+PROJECT: DUAL AXIS SOLAR TRACKER — 3D WORKING MODEL
+
+You are continuing development of the existing PHYSICS DIGITAL HUB website.
+
+The current Welcome Screen already contains a Three.js-based 3D Dual Axis Solar Tracker, a simulated Sun, a solar trajectory, interactive camera inspection, and an SVG fallback.
+
+Your assignment is to significantly upgrade the visual quality, mechanical realism, scientific presentation, and coordinated animation of this existing model.
+
+The desired result is a premium, cinematic and scientifically coherent 3D solar-engineering exhibition.
+
+This is an incremental refinement of the existing Stage 1 implementation. Do not rebuild the website or replace its existing 3D architecture.
+
+The central objective is to make the Solar Tracker and Sun appear more realistic, detailed and impressive, while ensuring that their positions, lighting and movements remain logically coordinated.
+
+The completed model should demonstrate the fundamental principle of a Dual Axis Solar Tracker:
+
+- The azimuth axis provides horizontal rotation.
+- The elevation axis provides vertical tilting.
+- The photovoltaic panel continuously adjusts towards a simulated Sun direction.
+
+The result must be visually spectacular, mechanically plausible, educationally meaningful and smooth on ordinary Android smartphones.
+
+---
+
+1. FIRST: INSPECT THE EXISTING IMPLEMENTATION
+
+Before modifying any files, thoroughly inspect:
+
+- "src/components/SolarTracker3D.tsx"
+- "src/lib/solarKinematics.ts"
+- "src/App.tsx"
+- "src/styles.css"
+- "vite.config.ts"
+- Existing SolarTrackerBlueprint SVG fallback.
+- Existing Three.js scene, camera and renderer setup.
+- Existing azimuth and elevation pivot hierarchy.
+- Existing actuator and motor geometry.
+- Current Sun sphere, solar trajectory and lighting.
+- Existing interactive camera inspection controls.
+- Device-tier rendering profiles.
+- Existing WebGL context-loss handling.
+- Existing GPU resource disposal.
+- Visibility and IntersectionObserver pause/resume behavior.
+- "prefers-reduced-motion" handling.
+- "scripts/verify-project.mjs".
+- Relevant solar kinematics unit tests.
+
+Understand the actual coordinate system, existing geometry, material configuration, and kinematics before making changes.
+
+In particular, inspect how "computeSunPosition", "computeTrackerAngles", and "computeRenderProfile" currently work.
+
+Reuse the existing calculations wherever possible. Do not introduce a second independent Sun-position or tracker-motion calculation that could create inconsistent behavior.
+
+Create a complete, recoverable checkpoint before editing.
+
+The workspace may not contain a Git repository. Do not initialize Git, change branches or modify remote repositories without explicit authorization.
+
+Do not modify any files until the inspection and checkpoint are complete.
+
+2. OVERALL CREATIVE DIRECTION
+
+The desired visual identity is:
+
+PREMIUM CINEMATIC SOLAR TECHNOLOGY + REALISTIC ENGINEERING MECHANICS + ADVANCED SCIENTIFIC VISUALIZATION.
+
+Use a sophisticated visual palette:
+
+- Deep navy and graphite.
+- Premium brushed aluminium.
+- Polished stainless steel.
+- Dark monocrystalline photovoltaic cells.
+- Controlled electric-blue highlights.
+- Warm solar gold and amber.
+- Soft white sunlight.
+- Carefully controlled reflections.
+
+The model should look like a high-quality miniature engineering exhibition.
+
+Avoid:
+
+- Generic cyberpunk aesthetics.
+- Excessive neon.
+- Hacker-style graphics.
+- Cartoon-like solar panels.
+- Unrealistic mechanical assemblies.
+- Excessive particle effects.
+- Unnecessarily oversized Sun graphics.
+- Heavy visual clutter.
+
+The Sun, tracker and its mechanical structure must feel like parts of one coherent scientific visualization.
+
+Important scientific limitation: No actual physical CAD model, validated mechanical dimensions, motor specifications or manufacturing drawings have been supplied. Therefore, present the model as an illustrative engineering visualization, not an exact physical replica or mechanically certified design. Do not invent or display unsupported specifications.
+
+---
+
+3. IMPROVEMENT ONE — MAKE THE SOLAR PANELS LOOK MUCH MORE REALISTIC
+
+The photovoltaic panel is the most important physical component of the project.
+
+Upgrade the existing procedural monocrystalline texture and panel construction.
+
+Do not simply apply a blue gradient to a flat rectangular surface.
+
+The panel should look like a carefully manufactured photovoltaic module.
+
+A. INDIVIDUAL PHOTOVOLTAIC CELLS
+
+Create a detailed arrangement of individual monocrystalline photovoltaic cells.
+
+Include:
+
+- Clearly separated cell boundaries.
+- Deep blue-black and graphite-blue cell surfaces.
+- Subtle variations between neighbouring cells.
+- Fine metallic conducting grid lines.
+- Appropriate busbar details.
+- Clean and consistent cell spacing.
+- Realistic-looking rectangular cell geometry.
+
+The individual cells should be recognizable without appearing exaggerated or oversized.
+
+Maintain a consistent grid across the entire panel.
+
+B. TEMPERED GLASS SURFACE
+
+Give the panel a sophisticated glass-covered appearance.
+
+Include:
+
+- A subtle transparent protective surface.
+- Controlled reflections.
+- A restrained anti-reflective blue tint.
+- Soft directional sunlight reflections.
+- Appropriate surface highlights.
+- A slight sense of glass thickness.
+
+The glass must not become excessively reflective or mirror-like.
+
+The underlying photovoltaic cells must remain clearly visible.
+
+C. PREMIUM ALUMINIUM PANEL FRAME
+
+Upgrade the existing frame with:
+
+- Visible aluminium frame thickness.
+- Brushed metallic surfaces.
+- Refined corner construction.
+- Small mounting clamps.
+- Subtle edge highlights.
+- Appropriate supporting lips and borders.
+- Consistent frame geometry.
+
+The frame should surround the PV cells cleanly.
+
+D. PANEL BACKING AND SUPPORT DETAILS
+
+Where visible and appropriate, include:
+
+- A realistic-looking rear support surface.
+- Mounting rails.
+- Panel attachment points.
+- Small brackets.
+- Corner clamps.
+- Structurally plausible connections to the existing H-frame cradle.
+
+Do not add decorative structures that interfere with the actual mechanical design.
+
+E. PANEL LIGHTING
+
+The photovoltaic surface must respond beautifully to the simulated Sun.
+
+As the directional light changes:
+
+- Reflections move naturally across the glass.
+- Metallic grid lines receive subtle highlights.
+- The panel surface receives controlled illumination.
+- The individual cells maintain their distinctive appearance.
+
+Avoid excessive brightness or reflections that hide the cell pattern.
+
+---
+
+4. IMPROVEMENT TWO — UPGRADE THE MECHANICAL REALISM OF THE DUAL AXIS TRACKER
+
+The mechanical construction must look like a coherent engineering assembly.
+
+The existing architecture already contains:
+
+- Base and plinth.
+- Azimuth pivot.
+- Elevation pivot.
+- Motor housing.
+- Yoke arms.
+- H-frame cradle.
+- Actuator linkage.
+- Axles and structural supports.
+
+Build upon this existing geometry.
+
+Do not discard the existing mechanical structure and replace it with a completely different model.
+
+A. AZIMUTH ROTATION ASSEMBLY
+
+Improve the horizontal rotation mechanism.
+
+Consider:
+
+- A detailed circular bearing assembly.
+- Layered bearing collars.
+- A machined rotating platform.
+- Metallic retaining rings.
+- Visible structural separation between stationary and rotating parts.
+- A realistic-looking motor housing.
+- A subtle mechanical coupling.
+
+The azimuth assembly must clearly communicate horizontal rotation.
+
+The stationary base should remain stationary while the appropriate upper assembly rotates around the vertical axis.
+
+B. ELEVATION PIVOT ASSEMBLY
+
+Improve the vertical tilting mechanism.
+
+Consider:
+
+- Stainless-steel pivot axles.
+- Clearly defined pivot supports.
+- Structural brackets.
+- A detailed H-frame cradle.
+- Metallic bearing housings.
+- Small fastening details.
+- Properly connected supports.
+
+The panel must tilt around its intended elevation axis without visibly intersecting the supporting structure.
+
+C. ACTUATOR MECHANISM
+
+The actuator is an especially important visual detail.
+
+Make it appear mechanically connected and plausible.
+
+Improve:
+
+- Actuator housing.
+- Extending and retracting rod appearance.
+- Mounting clevises.
+- Pivot joints.
+- Attachment brackets.
+- Visible connection points.
+
+As elevation changes, the actuator linkage should respond consistently with the movement of the panel.
+
+Do not make the actuator move independently in a way that disconnects it from its mounting points.
+
+Avoid impossible intersections or visibly disconnected components.
+
+If accurate mechanical linkage calculations are not supported by the existing model, use a carefully constrained illustrative mechanism rather than inventing precise engineering dimensions.
+
+D. FASTENERS AND MECHANICAL DETAILING
+
+Add selected fine details:
+
+- Small metallic bolts.
+- Fasteners.
+- Bearing edges.
+- Machined grooves.
+- Mounting plates.
+- Structural ribs.
+- Subtle mechanical separation lines.
+
+Keep these elements proportionate.
+
+Do not cover the mechanism with decorative bolts or unnecessary ornaments.
+
+E. CABLE ROUTING
+
+Where appropriate, introduce subtle simulated electrical cable routing.
+
+Cables should:
+
+- Connect relevant stationary and moving assemblies.
+- Have appropriate slack around rotating joints.
+- Remain visually attached during motion.
+- Avoid passing through solid geometry.
+- Avoid becoming stretched or detached.
+
+Use a simple lightweight cable geometry or flexible curve approximation.
+
+Do not introduce complex physics simulation.
+
+---
+
+5. IMPROVEMENT THREE — TRANSFORM THE SUN INTO A CINEMATIC 3D OBJECT
+
+The Sun is a central visual element and must receive a substantial quality improvement.
+
+It should appear like a luminous celestial object rather than a simple glowing sphere.
+
+Maintain an appropriate visual scale relative to the tracker.
+
+Do not make it so large that it overwhelms the model.
+
+A. PROCEDURAL SOLAR SURFACE
+
+Improve the existing Sun using a self-contained procedural material.
+
+Create a visually rich solar surface featuring:
+
+- Warm golden-orange illumination.
+- Subtle yellow and amber variations.
+- Fine granular surface patterns.
+- Animated plasma-like movement.
+- Soft turbulent structures.
+- Carefully controlled bright areas.
+- Natural-looking surface variation.
+
+The surface should have a convincing spherical appearance from different camera angles.
+
+Avoid using copyrighted or externally hosted textures.
+
+Prefer procedural shader/material techniques using the existing Three.js stack.
+
+Do not introduce a heavy rendering dependency.
+
+B. MULTI-LAYER SOLAR CORONA
+
+Create a sophisticated multi-layer corona around the Sun.
+
+Recommended layers:
+
+1. Bright inner golden corona.
+2. Soft orange atmospheric glow.
+3. Larger translucent outer halo.
+4. Delicate solar-arc structures.
+5. Very subtle prominence-like visual details.
+
+Use appropriate blending and transparency.
+
+Avoid overly bright effects that wash out the entire scene.
+
+The corona should look elegant and luminous, not like a thick neon outline.
+
+C. SUBTLE SOLAR SURFACE ANIMATION
+
+Where performance permits, introduce:
+
+- Very gentle surface-pattern movement.
+- Slowly changing plasma-like details.
+- Soft variations in illumination.
+- Subtle corona movement.
+
+The animation should never look like rapid flashing or an exaggerated fireball.
+
+Keep the Sun visually stable enough for the viewer to inspect it comfortably.
+
+D. SOLAR PROMINENCE-INSPIRED ARCS
+
+Add restrained curved structures around selected portions of the solar sphere.
+
+They should:
+
+- Complement the spherical silhouette.
+- Use warm golden and amber tones.
+- Have subtle luminosity.
+- Avoid cluttering the Sun.
+- Avoid excessive motion.
+
+These are artistic scientific visualization elements, not claims of actual observed solar activity.
+
+---
+
+6. IMPROVEMENT FOUR — CREATE CINEMATIC SUNLIGHT THAT INTERACTS WITH THE TRACKER
+
+This is one of the highest-priority improvements.
+
+The Sun and tracker must not appear to be two unrelated objects.
+
+The simulated Sun direction should control the directional lighting of the entire model.
+
+A. COORDINATED DIRECTIONAL LIGHTING
+
+Use the existing Sun-position calculation as the single source of truth.
+
+The same simulated Sun direction must be used consistently for:
+
+- The Sun sphere.
+- The solar trajectory marker.
+- The directional light.
+- The tracker angle calculation.
+- The solar alignment indicator.
+
+Avoid separate hardcoded positions for the visual Sun and the tracker.
+
+As the Sun moves:
+
+- The directional illumination changes.
+- Reflections change on the panel glass.
+- Metallic surfaces receive updated highlights.
+- Mechanical structures receive consistent illumination.
+- The panel tracking angles update accordingly.
+
+The solar light must point in the correct physical direction relative to the Sun's position in the model's coordinate system.
+
+Document the coordinate conventions to avoid inverted lighting or reversed tracking movement.
+
+B. VOLUMETRIC-LOOKING SUNLIGHT RAYS
+
+Introduce subtle sunlight-ray effects between the Sun and panel.
+
+Possible implementation:
+
+- Carefully controlled translucent light-ray geometry.
+- Lightweight ray meshes.
+- Subtle shader-based streaks.
+- Carefully chosen directional highlights.
+
+The rays should create a visible connection between the Sun and the photovoltaic panel.
+
+Requirements:
+
+- Avoid covering the panel or its individual cells.
+- Avoid overwhelming the mechanical assembly.
+- Avoid large opaque beams.
+- Use restrained transparency.
+- Ensure the effect remains performant on mobile.
+
+Do not add expensive full-scene volumetric fog or ray-marching simply for visual decoration.
+
+C. PANEL AND MECHANICAL REFLECTIONS
+
+As the Sun direction changes:
+
+- The panel glass should receive appropriate reflections.
+- The aluminium frame should receive subtle highlights.
+- The metallic brackets should respond naturally to lighting.
+- The Sun-facing surface should appear illuminated.
+
+Use the existing lighting architecture efficiently.
+
+Do not create many unnecessary dynamic lights.
+
+---
+
+7. IMPROVEMENT FIVE — SYNCHRONIZE THE SUN AND BOTH TRACKING AXES
+
+This is the central scientific and functional improvement.
+
+The model should demonstrate how a dual-axis solar tracker responds to the changing direction of the Sun.
+
+Do not simply animate the Sun and independently rotate the panel with unrelated keyframes.
+
+The movements must be coordinated through the existing solar kinematics system.
+
+A. USE ONE SHARED SIMULATED SUN DIRECTION
+
+Inspect and reuse:
+
+"computeSunPosition"
+
+Ensure that a single consistent Sun-direction value drives:
+
+- Visual Sun position.
+- Solar directional lighting.
+- Solar trajectory marker.
+- Tracking calculations.
+- Alignment visualization.
+
+Avoid introducing duplicated or contradictory Sun trajectories.
+
+B. AZIMUTH MOVEMENT
+
+The azimuth mechanism must control horizontal rotation.
+
+As the simulated Sun direction changes horizontally:
+
+- The appropriate azimuth pivot rotates.
+- The upper rotating structure follows the target direction.
+- The panel remains correctly attached.
+- The bearing and mechanical structure rotate together.
+
+Ensure the stationary base does not rotate with the azimuth assembly.
+
+C. ELEVATION MOVEMENT
+
+The elevation mechanism must control vertical panel tilt.
+
+As the Sun's apparent height changes:
+
+- The elevation pivot adjusts.
+- The H-frame cradle tilts correctly.
+- The panel follows the elevation target.
+- The actuator linkage responds consistently.
+
+The panel's vertical rotation must remain independent of the horizontal azimuth axis.
+
+D. CORRECT DUAL-AXIS HIERARCHY
+
+Preserve and validate the appropriate parent-child hierarchy.
+
+The intended concept is:
+
+- Stationary base.
+- Azimuth rotating assembly.
+- Elevation pivot assembly.
+- H-frame and panel cradle.
+- Photovoltaic panel.
+
+The azimuth axis rotates the upper assembly.
+
+The elevation axis tilts the panel around its own correctly defined pivot.
+
+Do not allow the two axes to interfere or reverse each other's motion.
+
+E. SMOOTH, FRAME-RATE-INDEPENDENT MOVEMENT
+
+Use appropriate time-based interpolation.
+
+Requirements:
+
+- Smooth movement.
+- Consistent movement across different frame rates.
+- No sudden snapping.
+- No unnecessary oscillation.
+- Correct angle clamping.
+- No uncontrolled rotation.
+- No mechanical intersection.
+
+Use the existing kinematics helpers and extend them only when necessary.
+
+Add tests for any new angle calculations or coordinate transformations.
+
+F. ALIGNMENT VALIDATION
+
+Validate that the panel actually faces the simulated Sun.
+
+Use the panel's current world-space normal and the direction vector towards the Sun.
+
+Calculate their angular alignment error using a properly normalized vector calculation.
+
+A small angular error should represent a visually aligned panel.
+
+Do not assume the axes are correct merely because their numeric angles look plausible.
+
+Inspect the actual transformed geometry.
+
+If the current coordinate system requires a specific sign convention or rotation offset, document it and test it.
+
+---
+
+8. IMPROVEMENT SIX — ADD A SUBTLE SOLAR-ENERGY VISUALIZATION
+
+Introduce a beautiful, restrained animation that communicates sunlight being collected by the photovoltaic panel.
+
+The intention is educational visualization, not a claim of measured electrical output.
+
+Suggested sequence:
+
+1. Sunlight illuminates the PV glass.
+2. Selected PV cells receive subtle golden illumination.
+3. Fine luminous particles or streaks move in a controlled direction towards the panel's supporting region.
+4. A restrained animated accent continues towards the mechanical base or a designated symbolic output indicator.
+5. A small status indicator communicates that the tracker is aligned and operating in the simulated demonstration.
+
+Visual style:
+
+- Soft solar gold.
+- Controlled amber particles.
+- Fine directional highlights.
+- Elegant low-density animation.
+- No excessive particle count.
+
+IMPORTANT SCIENTIFIC PRESENTATION:
+
+- Clearly treat the energy effect as a symbolic educational visualization.
+- Do not depict it as a literal flow of particles through physical cables.
+- Do not invent voltage, power, energy output, efficiency or battery-charge values.
+- Do not display fabricated wattage or production statistics.
+- Do not imply that the 3D demonstration represents actual measured solar output.
+
+The purpose is to communicate the principle of solar-energy collection in an understandable and attractive way.
+
+The effect should be subtle and secondary to the actual model.
+
+---
+
+9. IMPROVEMENT SEVEN — INTRODUCE A REFINED SCIENTIFIC HUD
+
+Add carefully selected scientific indicators around the model.
+
+The goal is to make the Welcome Screen more educational without filling it with unnecessary information.
+
+Suggested indicators:
+
+AZIMUTH
+
+Displays the current simulated horizontal tracking angle.
+
+ELEVATION
+
+Displays the current simulated vertical tracking angle.
+
+SUN POSITION
+
+Indicates the Sun's current simulated directional position.
+
+TRACKING ALIGNMENT
+
+Displays the computed panel-to-Sun alignment status.
+
+DUAL AXIS ACTIVE
+
+Identifies that both tracking axes are operating in the demonstration.
+
+HUD DESIGN
+
+Use:
+
+- Minimal, premium scientific typography.
+- Deep navy translucent surfaces only where needed.
+- Small electric-blue and solar-gold indicators.
+- Delicate engineering linework.
+- Refined calibration markings.
+- Consistent spacing.
+- Appropriate responsive scaling.
+
+The HUD should look like an advanced scientific instrument interface.
+
+Avoid generic cyberpunk panels and excessive neon.
+
+DATA ACCURACY
+
+All numerical values must be derived from actual simulated state.
+
+- Azimuth must come from the actual current azimuth pivot target or its corresponding validated state.
+- Elevation must come from the actual current elevation pivot target or its corresponding validated state.
+- Sun direction must come from the shared simulated Sun position.
+- Alignment status must be calculated from the actual panel orientation and Sun direction.
+
+If an accurate numerical indicator is not supported, show a qualitative status rather than inventing a value.
+
+Clearly distinguish simulated demonstration values from real-world measurements.
+
+Do not use the device's current location, real-time astronomical services or external APIs.
+
+---
+
+10. IMPROVEMENT EIGHT — MAKE THE MODEL INTERACTIVE
+
+The existing Welcome Screen already supports camera inspection.
+
+Improve the interaction quality without breaking the existing OrbitControls behavior.
+
+A. CAMERA INSPECTION
+
+Allow the viewer to inspect the model from different angles.
+
+Preserve existing mouse and touch camera interactions.
+
+Make the camera controls smooth and intuitive.
+
+Do not allow uncontrolled camera movement that makes the model disappear.
+
+B. SUN INTERACTION
+
+When the viewer hovers over or focuses on the Sun, where appropriate:
+
+- Slightly intensify its illumination.
+- Reveal more of its subtle solar-surface detail.
+- Enhance its corona gently.
+- Show an understated indicator identifying it as the simulated Sun.
+
+On touch devices, provide an appropriate lightweight alternative without requiring hover.
+
+Avoid intrusive tooltips.
+
+C. TRACKER INSPECTION
+
+Preserve the ability to inspect:
+
+- Solar panel surface.
+- Azimuth assembly.
+- Elevation pivot.
+- Actuator linkage.
+- Supporting structure.
+
+Make the important mechanical details visible from useful camera angles.
+
+Do not sacrifice the default presentation composition.
+
+D. INTERACTION AND TRACKING MUST REMAIN SEPARATE
+
+The existing OrbitControls should control the inspection camera.
+
+The solar kinematics system should control the tracker mechanism.
+
+Do not accidentally connect camera dragging to mechanical tracker angles.
+
+Do not allow user inspection to corrupt the simulated Sun direction or tracking calculation.
+
+---
+
+11. VISUAL COMPOSITION — MAKE THE WELCOME SCREEN MORE IMPRESSIVE
+
+The upgraded model must continue fitting beautifully within the existing Welcome Screen.
+
+The composition should provide:
+
+- A visually prominent but balanced Sun.
+- A clearly visible solar panel.
+- A recognizable azimuth base.
+- A distinguishable elevation mechanism.
+- Enough space around the model.
+- A clean view of the Welcome message.
+- Clear visibility of the navigation button.
+
+The Sun must not cover the solar panel.
+
+The panel must not be hidden by the corona or lighting rays.
+
+The mechanical structure must remain visually readable.
+
+Keep the main 3D object as the visual centrepiece.
+
+The result should feel like a premium scientific exhibition rather than an overloaded dashboard.
+
+---
+
+12. PRESERVE THE EXISTING VISITOR EXPERIENCE
+
+The public Welcome Screen must remain manually controlled.
+
+Preserve:
+
+- The existing Welcome message and branding.
+- The MEET THE TEAM button.
+- Its exact shared premium 3D navigation-button design.
+- The compact floating 3D cloud.
+- The five-second cloud appearance timing.
+- Existing guidance message.
+- Existing cloud placement and collision prevention.
+- Manual navigation to Screen 02.
+- Existing pointer and keyboard interaction behavior.
+
+Do not reintroduce automatic screen switching.
+
+Do not change the Screen 02 cinematic sequence or its guidance cloud.
+
+Do not change the Screen 02 WATCH PROJECT EXPLANATION button.
+
+Do not change Screen 03.
+
+---
+
+13. PERFORMANCE AND TECHNICAL ARCHITECTURE
+
+The existing Stage 1 architecture is already optimized for low-end devices.
+
+Preserve its architecture.
+
+Use the existing Three.js dependencies.
+
+Do not introduce React Three Fiber or another heavyweight 3D framework.
+
+Do not add paid libraries, paid APIs or external image services.
+
+Prefer:
+
+- Procedural textures.
+- Lightweight geometries.
+- Existing material and shader infrastructure.
+- Efficient directional lighting.
+- Reusable geometries and materials.
+- Shared animation state.
+- GPU-friendly transforms.
+- Existing lazy loading.
+
+RESPONSIVE RENDERING
+
+Preserve the current rendering profiles:
+
+- Mobile/coarse-pointer DPR limits.
+- Software WebGL reduced-quality profile.
+- Appropriate shadow-map controls.
+- Visibility-based render-loop suspension.
+- IntersectionObserver suspension.
+- Full resource disposal.
+- WebGL context-loss fallback.
+
+Do not increase rendering quality indiscriminately.
+
+The new effects must adapt to the existing device-tier profiles.
+
+On software WebGL and low-end Android devices:
+
+- Reduce or disable optional solar particles.
+- Reduce expensive shadow effects.
+- Prefer simpler corona layers.
+- Simplify procedural animations.
+- Keep the essential tracker model and coordinated movement functional.
+
+Do not sacrifice the core model for decorative effects.
+
+---
+
+14. REDUCED-MOTION, FALLBACK AND ACCESSIBILITY
+
+Respect "prefers-reduced-motion: reduce".
+
+Preserve the existing behavior that presents the static SVG fallback when reduced motion is enabled, unless the existing application has a different established accessibility architecture.
+
+The reduced-motion experience must:
+
+- Display the model immediately.
+- Show a coherent static Sun and tracker representation.
+- Avoid continuously animated solar particles.
+- Avoid moving corona effects.
+- Avoid animated tracking cycles.
+- Preserve the Welcome message.
+- Preserve the navigation button.
+- Remain usable.
+
+WEBGL FAILURE
+
+Preserve the existing:
+
+- "Tracker3DErrorBoundary".
+- WebGL context-loss handling.
+- SVG fallback.
+- GPU resource disposal.
+
+If WebGL becomes unavailable, the Welcome Screen must still provide a recognizable solar-tracker illustration.
+
+Do not allow the new Sun effects to prevent the fallback from rendering.
+
+---
+
+15. STRICT SCIENTIFIC AND MECHANICAL ACCURACY REQUIREMENTS
+
+This section is especially important.
+
+The visual presentation must be impressive without falsely suggesting that the model has been mechanically validated.
+
+1. Do not invent physical dimensions.
+2. Do not claim the model is an exact replica of our physical working model.
+3. Do not invent motor specifications.
+4. Do not invent actuator stroke lengths.
+5. Do not invent mechanical load capacity.
+6. Do not invent power output or efficiency.
+7. Do not call simulated Sun movement real-time astronomical tracking.
+8. Do not display fabricated environmental measurements.
+9. Do not create impossible rotating connections.
+10. Do not allow the azimuth and elevation pivots to move independently of their mechanical hierarchy.
+
+Where actual specifications have not been supplied, use clearly conceptual, illustrative proportions.
+
+The purpose is an accurate educational representation of how the dual-axis tracking principle works.
+
+---
+
+16. STRICT PRESERVATION OF THE COMPLETED PROJECT
+
+This assignment is limited to the existing Welcome Screen 3D Solar Tracker and Sun.
+
+Preserve the following completed systems.
+
+Stage 1
+
+- Existing Welcome Screen layout.
+- "src/components/SolarTracker3D.tsx".
+- "src/lib/solarKinematics.ts" where compatible.
+- Existing 3D lazy-loading architecture.
+- Existing dedicated Three.js vendor chunk.
+- Existing SVG fallback.
+- Existing MEET THE TEAM button.
+- Existing compact 3D cloud.
+- Existing five-second guidance timer.
+- Existing manual navigation.
+- Existing branding and written content.
+
+You may modify the Stage 1 3D component, kinematics helpers, their tests and directly related styles when necessary for this task.
+
+Do not unnecessarily modify unrelated application code.
+
+Stage 2 — ENTIRELY PROTECTED
+
+Do not change:
+
+- All eight member names and order.
+- Aman Alam's THE ARCHITECT OF LIGHT reveal.
+- Abhirup Baru's Golden Solar Crown.
+- Anik Ghosh's Orbital Emergence.
+- Members 04–08 individual cinematic reveals.
+- All flagship and standard member cards.
+- All three floating designation tags.
+- "memberCinematicDirector.ts".
+- "cinematicScrollDirector.ts".
+- The Cinematic Auto-Follow Scrolling System.
+- The compact cloud on Screen 02.
+- The shared SolarNavigationButton3D implementation.
+- The WATCH PROJECT EXPLANATION button.
+- Existing manual-only navigation.
+
+Screen 03 and private systems
+
+Preserve:
+
+- Vimeo playback and controls.
+- MP4 download.
+- Likes and comments.
+- Administrator Dashboard.
+- Member portals.
+- Authentication.
+- Member accounts.
+- Roles and permissions.
+- Supabase schema and migrations.
+- Row Level Security policies.
+- Supabase Edge Functions.
+- Export and backup features.
+- Production configuration.
+
+Do not implement Stage 3, Stage 4 or Phase 4.
+
+Do not add any paid service or require billing activation.
+
+---
+
+17. TESTING AND VERIFICATION
+
+Testing must validate both visual quality and actual solar-tracking behavior.
+
+Do not rely only on successful compilation.
+
+A. SOLAR PANEL VISUAL TESTING
+
+Verify:
+
+- Photovoltaic cells are individually identifiable.
+- Cell boundaries are consistent.
+- Metallic grid lines are visible.
+- Glass reflections are controlled.
+- Aluminium frame is visible.
+- Panel proportions remain coherent.
+- Mechanical connections are visually plausible.
+
+B. MECHANICAL MOTION TESTING
+
+Verify:
+
+- Azimuth rotates the intended upper assembly.
+- Stationary base remains stationary.
+- Elevation tilts the correct panel assembly.
+- Actuator responds consistently.
+- The two axes do not interfere.
+- No mechanical component unexpectedly detaches.
+- No geometry intersections occur during the movement sequence.
+
+Inspect several positions rather than checking only the initial pose.
+
+C. SUN AND LIGHTING TESTING
+
+Verify:
+
+- Sun position changes coherently.
+- Solar trajectory marker matches the Sun.
+- Directional lighting matches the simulated Sun position.
+- Light reaches the correct side of the photovoltaic panel.
+- Reflections respond naturally.
+- Corona does not obscure the model.
+- Solar surface remains visually detailed.
+
+D. TRACKING ALIGNMENT TESTING
+
+Use actual world-space vectors.
+
+Verify that:
+
+- The panel normal can align with the simulated Sun direction.
+- Azimuth responds to horizontal Sun movement.
+- Elevation responds to vertical Sun movement.
+- Alignment error decreases as the tracker follows its target.
+- Values remain within appropriate clamped limits.
+- Movements are frame-rate independent.
+
+Add unit tests for any new mathematical logic.
+
+E. ENERGY VISUALIZATION TESTING
+
+Verify:
+
+- The visual effect is subtle.
+- It does not obscure the photovoltaic cells.
+- It activates according to the intended simulated tracking/alignment state.
+- No fabricated electrical readings appear.
+- It degrades gracefully on low-end devices.
+
+F. HUD TESTING
+
+Verify:
+
+- All labels are readable.
+- Numerical values are derived from real simulated state.
+- HUD indicators update consistently.
+- No fabricated specifications appear.
+- No critical information is obscured.
+- The interface remains uncluttered.
+
+G. INTERACTION TESTING
+
+Verify:
+
+- Camera OrbitControls still work.
+- Mouse interaction works.
+- Touch inspection works.
+- Sun interaction works where supported.
+- Inspection gestures do not corrupt tracker movement.
+- Navigation remains functional.
+
+H. PERFORMANCE AND FALLBACK TESTING
+
+Verify:
+
+- Existing lazy loading works.
+- Three.js resources are disposed correctly.
+- WebGL context loss produces the existing fallback.
+- Rendering pauses when hidden or outside the viewport.
+- Reduced-motion fallback works.
+- Low-end rendering profiles remain functional.
+- No unnecessary continuous rendering loops remain active.
+
+---
+
+18. REQUIRED BROWSER VIEWPORTS
+
+Inspect the actual Welcome Screen in Chromium or Playwright at:
+
+- Desktop: 1440 × 900.
+- Tablet: 768 × 1024.
+- Mobile: 390 × 844.
+- Narrow mobile: 360 × 780.
+
+Also verify:
+
+- "prefers-reduced-motion: reduce".
+- Software WebGL or the existing low-end rendering profile where available.
+- WebGL context-loss fallback if testing support exists.
+- Navigation from Screen 01 to Screen 02.
+
+Check for:
+
+- Horizontal overflow.
+- Model clipping.
+- Sun clipping.
+- Panel clipping.
+- Overlapping labels.
+- Welcome-message overlap.
+- Navigation-button overlap.
+- Console errors.
+- Rendering problems.
+
+Capture actual browser screenshots of the improved model from the default viewing position.
+
+Inspect both the Sun and the mechanical assembly at useful alternate camera angles.
+
+---
+
+19. REQUIRED VERIFICATION COMMANDS
+
+After implementation, run:
+
+1. "npm run verify"
+2. "npm run typecheck"
+3. "npm run build"
+4. "npm run lint"
+
+Run all relevant existing and newly created tests, particularly:
+
+- "tests/solarKinematics.test.ts"
+- Any new solar-alignment or tracker-mechanics tests.
+- Existing project verification tests.
+
+Do not weaken "scripts/verify-project.mjs".
+
+Do not bypass a failing test.
+
+Fix genuine regressions before declaring completion.
+
+Report the actual command results, not assumed results.
+
+---
+
+20. FINAL IMPLEMENTATION REPORT
+
+After completing the refinement, provide a structured report covering:
+
+1. Files modified and created.
+2. Panel realism improvements.
+3. Individual PV cell and glass details.
+4. Mechanical azimuth assembly improvements.
+5. Mechanical elevation and actuator improvements.
+6. Solar-surface and corona improvements.
+7. Coordinated Sun-position and directional-lighting implementation.
+8. Dual-axis movement behavior.
+9. Alignment-calculation implementation and test results.
+10. Energy visualization behavior and its scientific limitations.
+11. HUD indicators and their data sources.
+12. Interactive camera and Sun behavior.
+13. Desktop, tablet and mobile visual testing.
+14. Reduced-motion and SVG fallback testing.
+15. Low-end rendering and resource-cleanup results.
+16. Unit-test results.
+17. Project verification command results.
+18. Confirmation that the complete Stage 2 implementation remains intact.
+19. Any remaining limitations or known issues.
+
+Do not proceed to Stage 3, Stage 4 or Phase 4.
+
+Stop after completing this Welcome Screen refinement and wait for my explicit review and approval.
+
+---
+
+FINAL CREATIVE EXPECTATION
+
+This refinement must transform the first screen into a spectacular 3D solar-engineering exhibition.
+
+The photovoltaic panel should look like a real engineered solar module.
+
+The azimuth and elevation mechanisms should look mechanically connected and behave coherently.
+
+The Sun should become a beautiful, multi-layered cinematic 3D celestial object.
+
+Its simulated position, directional lighting and the tracker movements must remain synchronized.
+
+The viewer should be able to understand the central concept naturally:
+
+The Sun changes direction. The tracker adjusts along two independent axes. The photovoltaic panel follows the simulated sunlight.
+
+Subtle energy visualization and premium scientific indicators should make the experience even more educational.
+
+Most importantly:
+
+Do not sacrifice scientific coherence, mobile performance, accessibility or the existing working website for decorative effects.
+
+Implement ONLY the Stage 1 Solar Tracker and Sun Visual Refinement. Preserve all completed Stage 2 features and the entire backend. Verify actual browser behavior and scientific calculations thoroughly, then stop for my approval.

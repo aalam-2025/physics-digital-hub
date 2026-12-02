@@ -1,13 +1,76 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
-import Player from '@vimeo/player';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import {
   Activity, ArrowDownToLine, ArrowLeft, ArrowRight, BarChart3, Check, Download,
   ExternalLink, Eye, FileSpreadsheet, Heart, LockKeyhole, LogOut, MessageCircle,
   Play, RefreshCw, School, ShieldCheck, Trash2, UserRound, Users, Video, X,
 } from 'lucide-react';
+import {
+  CardPrecisionAccents,
+  DesignationTag3D,
+  DimensionalMemberName,
+  MemberCinematicIntroStage,
+  TeamShowcaseAtmosphere,
+} from './components/TeamShowcase3D';
+import { AmanOuterChassis } from './components/AmanArchitectReveal';
+import { ProjectVideoManager } from './components/admin/ProjectVideoManager';
+import { ProjectVideoStage } from './components/ProjectVideoStage';
+import {
+  FloatingCloudGuidance3D,
+  WatchExplanationButton3D,
+  WelcomeTeamButton3D,
+} from './components/WelcomeControls3D';
 import { env, isDemoMode } from './lib/config';
+import { canAccessProjectVideoManager } from './lib/projectVideoValidation';
+import type { PublishedProjectVideo } from './lib/projectVideoUpload';
+import {
+  parseEmergencyVideoConfig,
+  sanitizeHttpsVideoUrl,
+  type EmergencyVideoConfig,
+} from './lib/videoSource';
+import {
+  createCinematicScrollDirector,
+  type CinematicScrollDirector,
+  type ScrollMotionState,
+} from './lib/cinematicScrollDirector';
+import {
+  createInitialSnapshot,
+  createMemberCinematicDirector,
+  getMemberRevealSpec,
+  type CinematicDirectorSnapshot,
+} from './lib/memberCinematicDirector';
 import { gateFunction, memberFunction, publicFunction, supabase } from './lib/supabase';
+import { getCardRevealTiming, getMemberDesignation, getMemberIdentityProfile } from './lib/teamRoster';
+import {
+  createWelcomeGuidanceScheduler,
+  MEMBERS_GUIDANCE_DELAY_MS,
+  resolveNextScreenOnAction,
+  shouldStartMembersGuidance,
+  WELCOME_GUIDANCE_DELAY_MS,
+} from './lib/welcomeGuidance';
+
+import type { TrackerTelemetrySnapshot } from './components/SolarTracker3D';
+
+const SolarTracker3D = lazy(() => import('./components/SolarTracker3D'));
+
+class Tracker3DErrorBoundary extends Component<
+  { onError: () => void; children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 type Screen = 'welcome' | 'members' | 'video';
 type Member = { code: string; name: string; emailAlias: string; role: 'admin' | 'member' };
@@ -15,7 +78,7 @@ type CommentItem = { id: string; content: string; created_at: string; expires_at
 type DashboardData = {
   profile: { id: string; display_name: string; role: 'admin' | 'member' };
   members: { id: string; member_code: string; display_name: string; role: 'admin' | 'member' }[];
-  settings: { active_vimeo_id: string; active_vimeo_hash: string; active_mp4_url: string; announcement: string; exhibition_info: string };
+  active_video?: PublishedProjectVideo | null;
   comments: CommentItem[];
   analytics: { visits: number; uniqueVisitors: number; plays: number; uniqueViewers: number; likes: number; comments: number; liveVisitorsEstimate: number };
   daily: { date: string; visits: number; plays: number }[];
@@ -26,11 +89,9 @@ const MEMBERS: Member[] = [
   { code: '01', name: 'Aman Alam', emailAlias: 'aman@physicsdigitalhub.test', role: 'admin' },
   { code: '02', name: 'Abhirup Baru', emailAlias: 'abhirup@physicsdigitalhub.test', role: 'member' },
   { code: '03', name: 'Anik Ghosh', emailAlias: 'anik@physicsdigitalhub.test', role: 'member' },
-  { code: '04', name: 'Saheb Mukherjee', emailAlias: 'saheb@physicsdigitalhub.test', role: 'member' },
-  { code: '05', name: 'Sandipan Mukherjee', emailAlias: 'sandipan@physicsdigitalhub.test', role: 'member' },
-  { code: '06', name: 'Ananya Gope', emailAlias: 'ananya@physicsdigitalhub.test', role: 'member' },
-  { code: '07', name: 'Neha Kumari', emailAlias: 'neha@physicsdigitalhub.test', role: 'member' },
-  { code: '08', name: 'Khushi Rawani', emailAlias: 'khushi@physicsdigitalhub.test', role: 'member' },
+  { code: '04', name: 'Sandipan Mukherjee', emailAlias: 'sandipan@physicsdigitalhub.test', role: 'member' },
+  { code: '05', name: 'Ananya Gope', emailAlias: 'ananya@physicsdigitalhub.test', role: 'member' },
+  { code: '06', name: 'Neha Kumari', emailAlias: 'neha@physicsdigitalhub.test', role: 'member' },
 ];
 
 const DEMO_COMMENTS_KEY = 'pdh-demo-comments';
@@ -63,35 +124,14 @@ function getBrowserId(): string {
   }
 }
 
-type EmergencyVideoConfig = { vimeoId: string; vimeoHash: string; vimeoUrl: string; mp4DownloadUrl: string };
-
 async function readEmergencyVideoConfig(): Promise<EmergencyVideoConfig> {
-  const empty: EmergencyVideoConfig = { vimeoId: '', vimeoHash: '', vimeoUrl: '', mp4DownloadUrl: '' };
   try {
     const response = await fetch('/emergency-links.json', { cache: 'no-store' });
-    if (!response.ok) return empty;
-    const data = await response.json() as Record<string, unknown>;
-    const vimeoUrl = typeof data.vimeoUrl === 'string' && /^https:\/\//i.test(data.vimeoUrl) ? data.vimeoUrl : '';
-    const mp4DownloadUrl = typeof data.mp4DownloadUrl === 'string' && /^https:\/\//i.test(data.mp4DownloadUrl) ? data.mp4DownloadUrl : '';
-    let vimeoId = typeof data.vimeoId === 'string' && /^\d{5,20}$/.test(data.vimeoId) ? data.vimeoId : '';
-    let vimeoHash = typeof data.vimeoHash === 'string' && /^[a-zA-Z0-9]{4,64}$/.test(data.vimeoHash) ? data.vimeoHash : '';
-    if (vimeoUrl) {
-      const parsed = new URL(vimeoUrl);
-      if (['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'].includes(parsed.hostname.toLowerCase())) {
-        const pathParts = parsed.pathname.split('/').filter(Boolean);
-        const idIndex = pathParts.findIndex((part) => /^\d{5,20}$/.test(part));
-        if (!vimeoId && idIndex >= 0) vimeoId = pathParts[idIndex];
-        if (!vimeoHash) {
-          const pathHash = idIndex >= 0 ? pathParts[idIndex + 1] ?? '' : '';
-          const queryHash = parsed.searchParams.get('h') ?? '';
-          vimeoHash = /^[a-zA-Z0-9]{4,64}$/.test(queryHash) ? queryHash
-            : /^[a-zA-Z0-9]{4,64}$/.test(pathHash) ? pathHash : '';
-        }
-      }
-    }
-    return { vimeoId, vimeoHash, vimeoUrl, mp4DownloadUrl };
+    if (!response.ok) return { videoUrl: '', mp4DownloadUrl: '' };
+    const data = await response.json();
+    return parseEmergencyVideoConfig(data);
   } catch {
-    return empty;
+    return { videoUrl: '', mp4DownloadUrl: '' };
   }
 }
 
@@ -130,10 +170,7 @@ function SolarTrackerBlueprint() {
         {Array.from({ length: 12 }, (_, i) => <path key={`sv${i}`} d={`M${35 + i * 51} 18V370`} />)}
         {Array.from({ length: 8 }, (_, i) => <path key={`sh${i}`} d={`M20 ${35 + i * 45}H620`} />)}
       </g>
-      <g stroke="#54DFFF" strokeOpacity=".26" strokeWidth="1.5">
-        <ellipse cx="310" cy="205" rx="245" ry="103" transform="rotate(-16 310 205)" strokeDasharray="4 10" />
-        <ellipse cx="310" cy="205" rx="190" ry="150" transform="rotate(26 310 205)" strokeDasharray="2 12" />
-      </g>
+
       <g filter="url(#solarGlow)">
         <circle cx="485" cy="75" r="39" fill="url(#solarSun)" />
         <circle cx="485" cy="75" r="15" fill="#FFD77B" fillOpacity=".9" />
@@ -165,13 +202,19 @@ function SolarTrackerBlueprint() {
   );
 }
 
-type ScrambleTextProps = { text: string; delay?: number; duration?: number; className?: string };
+type ScrambleTextProps = { text: string; delay?: number; duration?: number; className?: string; disableScramble?: boolean };
 
-function ScrambleText({ text, delay = 0, duration = 760, className = '' }: ScrambleTextProps) {
+function ScrambleText({ text, delay = 0, duration = 760, className = '', disableScramble = false }: ScrambleTextProps) {
   const characters = Array.from(text);
-  const [display, setDisplay] = useState(() => characters.map((character) => /\s/.test(character) ? character : '·').join(''));
+  const [display, setDisplay] = useState(() =>
+    disableScramble ? text : characters.map((character) => /\s/.test(character) ? character : '·').join(''),
+  );
 
   useEffect(() => {
+    if (disableScramble) {
+      setDisplay(text);
+      return;
+    }
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (media.matches) {
       setDisplay(text);
@@ -212,7 +255,11 @@ function ScrambleText({ text, delay = 0, duration = 760, className = '' }: Scram
       window.clearTimeout(startTimer);
       window.cancelAnimationFrame(animationFrame);
     };
-  }, [text, delay, duration]);
+  }, [text, delay, duration, disableScramble]);
+
+  if (disableScramble) {
+    return <span className={`dimensional-reveal-text ${className}`.trim()}>{text}</span>;
+  }
 
   return <span className={`scramble-text ${className}`.trim()} role="text" aria-label={text}><span aria-hidden="true">{display}</span></span>;
 }
@@ -346,24 +393,45 @@ function SolarParticleCanvas() {
 }
 
 const PROJECT_LEADER_NAME = 'Abhirup Baru';
+const SPONSOR_NAME = 'Anik Ghosh';
 function isProjectLeader(name: string | null | undefined): boolean {
   return name?.trim() === PROJECT_LEADER_NAME;
+}
+function isSponsor(name: string | null | undefined): boolean {
+  return name?.trim() === SPONSOR_NAME;
 }
 function ProjectLeaderBadge() {
   return <span className="project-leader-badge" aria-label="Project Leader"><span aria-hidden="true">✦</span> PROJECT LEADER</span>;
 }
-function MemberName({ name, scramble = false, delay = 0 }: { name: string; scramble?: boolean; delay?: number }) {
-  return <span className="member-name-wrap">{scramble ? <ScrambleText text={name} delay={delay} duration={720} /> : <span>{name}</span>}{isProjectLeader(name) && <ProjectLeaderBadge />}</span>;
+function SponsorBadge() {
+  return <span className="sponsor-badge" aria-label="Sponsor"><span aria-hidden="true">◆</span> SPONSOR</span>;
+}
+function MemberName({
+  name,
+  scramble = false,
+  delay = 0,
+  showInlineBadge = true,
+}: {
+  name: string;
+  scramble?: boolean;
+  delay?: number;
+  showInlineBadge?: boolean;
+}) {
+  return <span className="member-name-wrap">{scramble ? <ScrambleText text={name} delay={delay} duration={720} /> : <span>{name}</span>}{showInlineBadge && isProjectLeader(name) && <ProjectLeaderBadge />}{showInlineBadge && isSponsor(name) && <SponsorBadge />}</span>;
 }
 
 function handleCardPointerMove(event: ReactPointerEvent<HTMLElement>) {
   if (event.pointerType === 'touch') return;
   const element = event.currentTarget;
   const bounds = element.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
   const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
   const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
   element.style.setProperty('--card-x', `${x * 100}%`);
   element.style.setProperty('--card-y', `${y * 100}%`);
+  if (element.classList.contains('is-waiting') || element.classList.contains('is-introducing')) {
+    return;
+  }
   const rotateX = (0.5 - y) * 4.2;
   const rotateY = (x - 0.5) * 5.2;
   element.style.transform = `perspective(900px) translateY(-3px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
@@ -414,10 +482,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [toast, setToast] = useState('');
-  const [vimeoId, setVimeoId] = useState(env.initialVimeoId);
-  const [vimeoHash, setVimeoHash] = useState(env.initialVimeoHash);
-  const [videoError, setVideoError] = useState(false);
-  const [downloadUrl, setDownloadUrl] = useState(env.initialDownloadUrl);
+  const [videoUrl, setVideoUrl] = useState('');
+  const [downloadUrl, setDownloadUrl] = useState(() => sanitizeHttpsVideoUrl(env.initialDownloadUrl));
   const [comments, setComments] = useState<CommentItem[]>(isDemoMode ? readDemoComments() : []);
   const [commentText, setCommentText] = useState('');
   const [commentsError, setCommentsError] = useState('');
@@ -425,9 +491,37 @@ function App() {
   const [likeCount, setLikeCount] = useState(0);
   const [commentPanelOpen, setCommentPanelOpen] = useState(false);
   const [analyticsDays, setAnalyticsDays] = useState(30);
-  const [settingsDraft, setSettingsDraft] = useState({ active_vimeo_id: '', active_vimeo_hash: '', active_mp4_url: '', announcement: '', exhibition_info: '' });
-  const [profileTab, setProfileTab] = useState<'overview' | 'comments' | 'video' | 'analytics' | 'members'>('overview');
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [profileTab, setProfileTab] = useState<'overview' | 'comments' | 'project-video-manager' | 'analytics' | 'members'>('overview');
+  const [tracker3dStatus, setTracker3dStatus] = useState<'loading' | 'ready' | 'fallback'>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'fallback' : 'loading',
+  );
+  const [trackerTelemetry, setTrackerTelemetry] = useState<TrackerTelemetrySnapshot>({
+    azimuthDeg: 32,
+    panelElevationDeg: 51,
+    sunAzimuthDeg: 32,
+    sunAltitudeDeg: 51,
+    alignmentErrorDeg: 0.4,
+    status: 'LOCKED',
+    sunHighlighted: false,
+    sunLabelPos: null,
+  });
+  const [guidanceVisible, setGuidanceVisible] = useState(false);
+  const [guidanceDismissed, setGuidanceDismissed] = useState(false);
+  const [membersGuidanceVisible, setMembersGuidanceVisible] = useState(false);
+  const [membersGuidanceDismissed, setMembersGuidanceDismissed] = useState(false);
+  const [teamRevealState, setTeamRevealState] = useState<CinematicDirectorSnapshot>(() => createInitialSnapshot());
+  const [scrollFollowState, setScrollFollowState] = useState<ScrollMotionState>('idle');
+  const guidanceSchedulerRef = useRef<ReturnType<typeof createWelcomeGuidanceScheduler> | null>(null);
+  const welcomeNavigatingRef = useRef(false);
+  const welcomeCtaZoneRef = useRef<HTMLDivElement>(null);
+  const meetTeamBtnRef = useRef<HTMLButtonElement>(null);
+  const membersGuidanceSchedulerRef = useRef<ReturnType<typeof createWelcomeGuidanceScheduler> | null>(null);
+  const membersNavigatingRef = useRef(false);
+  const membersCtaZoneRef = useRef<HTMLDivElement>(null);
+  const watchExplanationBtnRef = useRef<HTMLButtonElement>(null);
+  const teamScreenRef = useRef<HTMLElement>(null);
+  const scrollDirectorRef = useRef<CinematicScrollDirector | null>(null);
+  const stageLightFrameRef = useRef<number>(0);
   const pageVisitTrackedRef = useRef(false);
   const [reloadCommentsTick, setReloadCommentsTick] = useState(0);
 
@@ -436,15 +530,259 @@ function App() {
     window.setTimeout(() => setToast(''), 3600);
   }, []);
 
-  // Keep the full reading time for every visitor. Reduced-motion preferences
-  // are handled by CSS; they should not shorten how long the team names remain visible.
-  // The on-screen Continue buttons also let visitors advance at their own pace.
+  // Screen navigation is strictly manual across all three presentation screens.
+  // While Screen 01 is active, reveal only the non-navigating visual guidance cloud
+  // after 5,000 ms if the visitor has not activated MEET THE TEAM yet.
   useEffect(() => {
-    if (view !== 'public') return;
-    const delay = screen === 'welcome' ? 4000 : screen === 'members' ? 5000 : 0;
-    if (!delay) return;
-    const timer = window.setTimeout(() => setScreen(screen === 'welcome' ? 'members' : 'video'), delay);
-    return () => window.clearTimeout(timer);
+    if (view !== 'public' || screen !== 'welcome') {
+      guidanceSchedulerRef.current?.cleanup();
+      guidanceSchedulerRef.current = null;
+      setGuidanceVisible(false);
+      return;
+    }
+
+    welcomeNavigatingRef.current = false;
+    setGuidanceDismissed(false);
+    setGuidanceVisible(false);
+
+    const scheduler = createWelcomeGuidanceScheduler(
+      (visible) => setGuidanceVisible(visible),
+      WELCOME_GUIDANCE_DELAY_MS,
+    );
+    guidanceSchedulerRef.current = scheduler;
+    scheduler.start();
+
+    return () => {
+      scheduler.cleanup();
+      if (guidanceSchedulerRef.current === scheduler) {
+        guidanceSchedulerRef.current = null;
+      }
+    };
+  }, [screen, view]);
+
+  // Reset Screen 02 guidance cloud state whenever leaving or freshly entering Screen 02.
+  useEffect(() => {
+    if (view !== 'public' || screen !== 'members') {
+      membersGuidanceSchedulerRef.current?.cleanup();
+      membersGuidanceSchedulerRef.current = null;
+      membersNavigatingRef.current = false;
+      setMembersGuidanceVisible(false);
+      setMembersGuidanceDismissed(false);
+      return;
+    }
+
+    membersNavigatingRef.current = false;
+    setMembersGuidanceVisible(false);
+    setMembersGuidanceDismissed(false);
+
+    return () => {
+      membersGuidanceSchedulerRef.current?.cleanup();
+      membersGuidanceSchedulerRef.current = null;
+    };
+  }, [screen, view]);
+
+  // Reveal Screen 02 guidance cloud strictly 5,000 ms AFTER all six member reveals complete.
+  useEffect(() => {
+    if (
+      !shouldStartMembersGuidance({
+        view,
+        screen,
+        sequenceComplete: teamRevealState.complete,
+        dismissed: membersGuidanceDismissed,
+      })
+    ) {
+      return;
+    }
+    if (membersGuidanceSchedulerRef.current) {
+      return;
+    }
+
+    const scheduler = createWelcomeGuidanceScheduler(
+      (visible) => setMembersGuidanceVisible(visible),
+      MEMBERS_GUIDANCE_DELAY_MS,
+    );
+    membersGuidanceSchedulerRef.current = scheduler;
+    scheduler.start();
+
+    return () => {
+      scheduler.cleanup();
+      if (membersGuidanceSchedulerRef.current === scheduler) {
+        membersGuidanceSchedulerRef.current = null;
+      }
+    };
+  }, [screen, view, teamRevealState.complete, membersGuidanceDismissed]);
+
+  // Sequential cinematic member reveal director + coordinated camera scroll director on Screen 02.
+  useEffect(() => {
+    if (view !== 'public' || screen !== 'members') {
+      scrollDirectorRef.current?.cleanup();
+      scrollDirectorRef.current = null;
+      setScrollFollowState('idle');
+      setTeamRevealState(createInitialSnapshot());
+      return;
+    }
+
+    if (window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const getRowPeerCodes = (memberCode: string, viewportWidth: number): string[] => {
+      if (viewportWidth > 1100) {
+        return ['01', '02', '03'].includes(memberCode)
+          ? ['01', '02', '03']
+          : ['04', '05', '06'];
+      }
+      if (viewportWidth > 760) {
+        if (['01', '02'].includes(memberCode)) return ['01', '02'];
+        if (['03', '04'].includes(memberCode)) return ['03', '04'];
+        return ['05', '06'];
+      }
+      if (viewportWidth > 380) {
+        if (['04', '05'].includes(memberCode)) return ['04', '05'];
+        return [memberCode];
+      }
+      return [memberCode];
+    };
+
+    const getCardElement = (code: string): HTMLElement | null =>
+      teamScreenRef.current?.querySelector<HTMLElement>(`[data-member-code="${code}"]`) ?? null;
+
+    const scrollDirector = createCinematicScrollDirector({
+      reducedMotion: motionPreference.matches,
+      getCardElement,
+      getRowGroupElements: (code, viewportWidth) =>
+        getRowPeerCodes(code, viewportWidth)
+          .map((peer) => getCardElement(peer))
+          .filter((el): el is HTMLElement => Boolean(el)),
+      onStateChange: setScrollFollowState,
+    });
+    scrollDirectorRef.current = scrollDirector;
+    setScrollFollowState(scrollDirector.getState());
+
+    let resizeObserver: ResizeObserver | null = null;
+    const stageEl = teamScreenRef.current;
+    if (stageEl && typeof ResizeObserver !== 'undefined' && !motionPreference.matches) {
+      let lastWidth = Math.round(stageEl.getBoundingClientRect().width);
+      let lastHeight = Math.round(stageEl.getBoundingClientRect().height);
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const nextWidth = Math.round(entry.contentRect.width);
+        const nextHeight = Math.round(entry.contentRect.height);
+        if (nextWidth === lastWidth && nextHeight === lastHeight) return;
+        lastWidth = nextWidth;
+        lastHeight = nextHeight;
+        scrollDirector.recheckLayout();
+      });
+      resizeObserver.observe(stageEl);
+    }
+
+    const director = createMemberCinematicDirector((snapshot) => {
+      setTeamRevealState(snapshot);
+    });
+
+    if (motionPreference.matches) {
+      director.completeImmediately();
+    } else {
+      director.start();
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        director.setPaused(true);
+      } else if (!motionPreference.matches) {
+        director.setPaused(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      resizeObserver?.disconnect();
+      director.cleanup();
+      scrollDirector.cleanup();
+      if (scrollDirectorRef.current === scrollDirector) {
+        scrollDirectorRef.current = null;
+      }
+    };
+  }, [screen, view]);
+
+  // Synchronize CinematicScrollDirector cleanly with active member transitions from memberCinematicDirector.
+  useEffect(() => {
+    if (view !== 'public' || screen !== 'members') return;
+    const scrollDirector = scrollDirectorRef.current;
+    if (!scrollDirector) return;
+
+    if (teamRevealState.complete) {
+      scrollDirector.markSequenceComplete();
+      return;
+    }
+
+    if (teamRevealState.paused) {
+      scrollDirector.setPaused(true);
+      return;
+    }
+
+    scrollDirector.setPaused(false);
+    if (teamRevealState.activeIndex >= 0 && teamRevealState.activeIndex < MEMBERS.length) {
+      const member = MEMBERS[teamRevealState.activeIndex];
+      const spec = getMemberRevealSpec(member.code);
+      const hasDesignation = Boolean(getMemberDesignation(member.code));
+      scrollDirector.followMember(teamRevealState.activeIndex, spec, hasDesignation);
+    }
+  }, [screen, view, teamRevealState.activeIndex, teamRevealState.complete, teamRevealState.paused]);
+
+  useEffect(() => () => {
+    if (stageLightFrameRef.current) {
+      window.cancelAnimationFrame(stageLightFrameRef.current);
+    }
+  }, []);
+
+  const handleTeamStagePointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'touch') return;
+    const target = teamScreenRef.current;
+    if (!target || stageLightFrameRef.current) return;
+    const clientX = event.clientX;
+    const clientY = event.clientY;
+    stageLightFrameRef.current = window.requestAnimationFrame(() => {
+      stageLightFrameRef.current = 0;
+      const bounds = target.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const x = Math.max(0, Math.min(100, ((clientX - bounds.left) / bounds.width) * 100));
+      const y = Math.max(0, Math.min(100, ((clientY - bounds.top) / bounds.height) * 100));
+      target.style.setProperty('--stage-light-x', `${x.toFixed(1)}%`);
+      target.style.setProperty('--stage-light-y', `${y.toFixed(1)}%`);
+    });
+  }, []);
+
+  const handleTeamStagePointerLeave = useCallback(() => {
+    if (stageLightFrameRef.current) {
+      window.cancelAnimationFrame(stageLightFrameRef.current);
+      stageLightFrameRef.current = 0;
+    }
+    const target = teamScreenRef.current;
+    if (!target) return;
+    target.style.removeProperty('--stage-light-x');
+    target.style.removeProperty('--stage-light-y');
+  }, []);
+
+  const handleMeetTeamClick = useCallback(() => {
+    if (welcomeNavigatingRef.current || view !== 'public' || screen !== 'welcome') return;
+    welcomeNavigatingRef.current = true;
+    guidanceSchedulerRef.current?.dismiss();
+    setGuidanceDismissed(true);
+    setGuidanceVisible(false);
+    setScreen((current) => resolveNextScreenOnAction(current, 'manual-meet-team'));
+  }, [screen, view]);
+
+  const handleWatchExplanationClick = useCallback(() => {
+    if (membersNavigatingRef.current || view !== 'public' || screen !== 'members') return;
+    membersNavigatingRef.current = true;
+    membersGuidanceSchedulerRef.current?.dismiss();
+    setMembersGuidanceDismissed(true);
+    setMembersGuidanceVisible(false);
+    setScreen((current) => resolveNextScreenOnAction(current, 'manual-watch-explanation'));
   }, [screen, view]);
 
   useEffect(() => {
@@ -455,8 +793,7 @@ function App() {
       // fallback for first-time visitors when the database or Edge Functions are down.
       const fallback = await readEmergencyVideoConfig();
       if (cancelled) return;
-      if (fallback.vimeoId) setVimeoId(fallback.vimeoId);
-      if (fallback.vimeoHash) setVimeoHash(fallback.vimeoHash);
+      if (fallback.videoUrl) setVideoUrl(fallback.videoUrl);
       if (fallback.mp4DownloadUrl) setDownloadUrl(fallback.mp4DownloadUrl);
       if (isDemoMode) {
         setComments(readDemoComments());
@@ -465,14 +802,18 @@ function App() {
       }
       try {
         const result = await publicFunction<{
-          vimeo_id?: string; vimeo_hash?: string; mp4_url?: string; likes?: number; has_liked?: boolean; comments?: CommentItem[];
+          video_url?: string; mp4_url?: string; likes?: number; has_liked?: boolean; comments?: CommentItem[];
         }>({ action: 'config', browser_id: getBrowserId() });
         if (cancelled) return;
-        if (result.vimeo_id) {
-          setVimeoId(result.vimeo_id);
-          setVimeoHash(result.vimeo_hash ?? '');
-        }
-        if (result.mp4_url) setDownloadUrl(result.mp4_url);
+        const safeVideoUrl = sanitizeHttpsVideoUrl(result.video_url);
+        const safeMp4Url = sanitizeHttpsVideoUrl(result.mp4_url);
+        setVideoUrl(safeVideoUrl || fallback.videoUrl || '');
+        setDownloadUrl(
+          safeMp4Url ||
+            fallback.mp4DownloadUrl ||
+            sanitizeHttpsVideoUrl(env.initialDownloadUrl) ||
+            '',
+        );
         setLikeCount(result.likes ?? 0);
         setLiked(Boolean(result.has_liked));
         setComments(result.comments ?? []);
@@ -501,22 +842,11 @@ function App() {
     return () => window.clearInterval(heartbeat);
   }, [screen, view]);
 
-  useEffect(() => { setVideoError(false); }, [vimeoId]);
-
-  useEffect(() => {
-    if (!vimeoId || screen !== 'video' || view !== 'public' || !iframeRef.current) return;
-    const player = new Player(iframeRef.current);
-    const onPlay = () => {
-      if (!isDemoMode) void publicFunction({ action: 'track', event_type: 'video_play', browser_id: getBrowserId(), page: 'video' }).catch(() => undefined);
-    };
-    const onPlayerError = () => setVideoError(true);
-    player.on('play', onPlay);
-    player.on('error', onPlayerError);
-    let ready = false;
-    const watchdog = window.setTimeout(() => { if (!ready) onPlayerError(); }, 12_000);
-    player.ready().then(() => { ready = true; window.clearTimeout(watchdog); }).catch(() => { ready = true; window.clearTimeout(watchdog); onPlayerError(); });
-    return () => { window.clearTimeout(watchdog); player.off('play', onPlay); player.off('error', onPlayerError); player.destroy().catch(() => undefined); };
-  }, [vimeoId, screen, view]);
+  const handleVideoPlay = useCallback(() => {
+    if (!isDemoMode) {
+      void publicFunction({ action: 'track', event_type: 'video_play', browser_id: getBrowserId(), page: 'video' }).catch(() => undefined);
+    }
+  }, []);
 
   const submitComment = async (event: FormEvent) => {
     event.preventDefault();
@@ -593,7 +923,6 @@ function App() {
       }
       const data = await memberFunction<DashboardData>({ action: 'dashboard', days: analyticsDays }, gateToken);
       setDashboard(data);
-      setSettingsDraft(data.settings);
       setIndividualPassword('');
       setMemberPortalOpen(false);
       setView('dashboard');
@@ -610,7 +939,6 @@ function App() {
     try {
       const data = await memberFunction<DashboardData>({ action: 'dashboard', days: analyticsDays }, gateToken);
       setDashboard(data);
-      setSettingsDraft(data.settings);
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Dashboard could not be refreshed.');
     } finally { setDashboardLoading(false); }
@@ -644,15 +972,6 @@ function App() {
     } catch (error) { showToast(error instanceof Error ? error.message : 'Comment could not be deleted.'); }
   };
 
-  const saveSettings = async (event: FormEvent) => {
-    event.preventDefault();
-    try {
-      await memberFunction({ action: 'update_settings', settings: settingsDraft }, gateToken);
-      showToast('Website settings saved.');
-      await refreshDashboard();
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Settings could not be saved.'); }
-  };
-
   const clearAnalytics = async () => {
     const confirmed = window.confirm('Clear all analytics event history? This cannot be undone. The public Like tally and active comments will remain unchanged.');
     if (!confirmed) return;
@@ -680,7 +999,12 @@ function App() {
     if (!dashboard) return;
     const rows = [
       ['Member code', 'Member name', 'Role', 'Designation'],
-      ...dashboard.members.map((member) => [member.member_code, member.display_name, member.role, isProjectLeader(member.display_name) ? 'PROJECT LEADER' : '']),
+      ...dashboard.members.map((member) => {
+        const memberDesignation =
+          (isProjectLeader(member.display_name) ? 'PROJECT LEADER' : '') ||
+          (isSponsor(member.display_name) ? 'SPONSOR' : '');
+        return [member.member_code, member.display_name, member.role, memberDesignation];
+      }),
     ];
     const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -719,14 +1043,25 @@ function App() {
     setMemberPortalOpen(true);
   };
 
-  const vimeoEmbedUrl = useMemo(() => {
-    if (!vimeoId) return '';
-    const params = new URLSearchParams({ dnt: '1', title: '0', byline: '0', portrait: '0', badge: '0' });
-    if (vimeoHash) params.set('h', vimeoHash);
-    return `https://player.vimeo.com/video/${encodeURIComponent(vimeoId)}?${params.toString()}`;
-  }, [vimeoId, vimeoHash]);
 
   if (view === 'dashboard' && dashboard) {
+    const canManageProjectVideo = canAccessProjectVideoManager(
+      dashboard.profile.role,
+      dashboard.profile.display_name,
+    );
+    const dashboardTabs: {
+      id: 'overview' | 'comments' | 'project-video-manager' | 'analytics' | 'members';
+      label: string;
+      icon: typeof Activity;
+    }[] = [
+      { id: 'overview', label: 'Overview', icon: Activity },
+      { id: 'comments', label: 'Comments', icon: MessageCircle },
+      ...(canManageProjectVideo
+        ? [{ id: 'project-video-manager' as const, label: 'Project Video Manager', icon: Video }]
+        : []),
+      { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+      { id: 'members', label: 'Members', icon: Users },
+    ];
     return (
       <div className="dashboard-shell">
         <SolarParticleCanvas />
@@ -735,17 +1070,21 @@ function App() {
           <div className="dash-user"><span className="role-pill"><ShieldCheck size={13}/>{dashboard.profile.role === 'admin' ? 'ADMINISTRATOR' : 'PROJECT MEMBER'}</span><span className="dash-user-name"><MemberName name={dashboard.profile.display_name}/></span><button className="icon-button" onClick={logout} aria-label="Sign out"><LogOut size={18}/></button></div>
         </header>
         <main className="dashboard-main">
-          <div className="dash-heading"><div><p className="eyebrow">PRIVATE PROJECT AREA</p><h1 className="dash-welcome-title">Welcome, {dashboard.profile.display_name.split(' ')[0]}{isProjectLeader(dashboard.profile.display_name) && <> <ProjectLeaderBadge/></>}.</h1><p>Shared project workspace · S.K.S Public School</p></div><div className="dash-heading-actions">{dashboard.profile.role === 'admin' && <button className="secondary-button" onClick={() => void downloadProjectBackup()}><Download size={15}/> Backup</button>}<button className="secondary-button" onClick={() => void refreshDashboard()} disabled={dashboardLoading}><RefreshCw size={15} className={dashboardLoading ? 'spin' : ''}/> Refresh</button></div></div>
-          <div className="dash-tabs">
-            {[
-              { id: 'overview', label: 'Overview', icon: Activity },
-              { id: 'comments', label: 'Comments', icon: MessageCircle },
-              { id: 'video', label: 'Video & updates', icon: Video },
-              { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-              { id: 'members', label: 'Members', icon: Users },
-            ].map((tab) => {
+          <div className="dash-heading"><div><p className="eyebrow">PRIVATE PROJECT AREA</p><h1 className="dash-welcome-title">Welcome, {dashboard.profile.display_name.split(' ')[0]}{isProjectLeader(dashboard.profile.display_name) && <> <ProjectLeaderBadge/></>}{isSponsor(dashboard.profile.display_name) && <> <SponsorBadge/></>}.</h1><p>Shared project workspace · S.K.S Public School</p></div><div className="dash-heading-actions">{dashboard.profile.role === 'admin' && <button className="secondary-button" onClick={() => void downloadProjectBackup()}><Download size={15}/> Backup</button>}<button className="secondary-button" onClick={() => void refreshDashboard()} disabled={dashboardLoading}><RefreshCw size={15} className={dashboardLoading ? 'spin' : ''}/> Refresh</button></div></div>
+          <div className="dash-tabs" role="tablist" aria-label="Dashboard sections">
+            {dashboardTabs.map((tab) => {
               const TabIcon = tab.icon;
-              return <button key={tab.id} className={profileTab === tab.id ? 'dash-tab active' : 'dash-tab'} onClick={() => setProfileTab(tab.id as typeof profileTab)}><TabIcon size={16}/>{tab.label}</button>;
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={profileTab === tab.id}
+                  className={profileTab === tab.id ? 'dash-tab active' : 'dash-tab'}
+                  onClick={() => setProfileTab(tab.id)}
+                >
+                  <TabIcon size={16}/>{tab.label}
+                </button>
+              );
             })}
           </div>
           {profileTab === 'overview' && <>
@@ -761,10 +1100,29 @@ function App() {
             </div>
             <p className="dash-footnote">All analytics are estimates based on privacy-friendly browser identifiers. They do not verify unique people.</p>
           </>}
-          {profileTab === 'comments' && <section className="panel-card" onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave}><div className="panel-title"><div><h2>Community comments</h2><p>Anonymous comments expire after 72 hours. All eight members can delete them.</p></div><span>{dashboard.comments.length} active</span></div>{dashboard.comments.length ? dashboard.comments.map((comment) => <div className="moderation-row" key={comment.id}><div><p>{comment.content}</p><small>Published {formatTime(comment.created_at)}</small></div><button className="danger-icon" aria-label="Delete comment" onClick={() => void deleteComment(comment.id)}><Trash2 size={16}/></button></div>) : <EmptyState text="There are no active comments right now."/>}</section>}
-          {profileTab === 'video' && <div className="dashboard-columns"><section className="panel-card" onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave}><div className="panel-title"><h2>Active project video</h2><span>{dashboard.profile.role === 'admin' ? 'ADMIN CONTROL' : 'READ ONLY'}</span></div><form className="settings-form" onSubmit={saveSettings}><label>Vimeo video ID<input value={settingsDraft.active_vimeo_id} onChange={(e) => setSettingsDraft({ ...settingsDraft, active_vimeo_id: e.target.value.replace(/[^0-9]/g, '') })} placeholder="Example: 123456789" disabled={dashboard.profile.role !== 'admin'}/></label><label>Vimeo privacy hash (only for unlisted videos)<input value={settingsDraft.active_vimeo_hash} onChange={(e) => setSettingsDraft({ ...settingsDraft, active_vimeo_hash: e.target.value.replace(/[^a-zA-Z0-9]/g, '') })} placeholder="Leave blank for public videos" disabled={dashboard.profile.role !== 'admin'}/></label><label>MP4 download URL<input type="url" value={settingsDraft.active_mp4_url} onChange={(e) => setSettingsDraft({ ...settingsDraft, active_mp4_url: e.target.value })} placeholder="https://..." disabled={dashboard.profile.role !== 'admin'}/></label>{dashboard.profile.role === 'admin' ? <><button className="primary-button" type="submit">Save video details</button><p className="permission-note"><LockKeyhole size={14}/> After replacing the video, update <code>public/emergency-links.json</code> in GitHub with the same Vimeo ID and public MP4 URL, then redeploy. This keeps the video fallback available if Supabase is unavailable.</p></> : <p className="permission-note"><LockKeyhole size={14}/> Only Aman Alam can upload, replace, or publish the active video.</p>}</form></section><section className="panel-card" onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave}><div className="panel-title"><h2>Website announcements</h2><span>{dashboard.profile.role === 'admin' ? 'ADMIN CONTROL' : 'READ ONLY'}</span></div><form className="settings-form" onSubmit={saveSettings}><label>Announcement<textarea rows={3} value={settingsDraft.announcement} onChange={(e) => setSettingsDraft({ ...settingsDraft, announcement: e.target.value })} disabled={dashboard.profile.role !== 'admin'} placeholder="Internal project announcement"/></label><label>Exhibition information<textarea rows={3} value={settingsDraft.exhibition_info} onChange={(e) => setSettingsDraft({ ...settingsDraft, exhibition_info: e.target.value })} disabled={dashboard.profile.role !== 'admin'} placeholder="Internal exhibition notes"/></label>{dashboard.profile.role === 'admin' ? <button className="primary-button" type="submit">Save project updates</button> : <p className="permission-note"><LockKeyhole size={14}/> These management fields are administrator-controlled.</p>}</form></section></div>}
+          {profileTab === 'comments' && <section className="panel-card" onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave}><div className="panel-title"><div><h2>Community comments</h2><p>Anonymous comments expire after 72 hours. All six members can delete them.</p></div><span>{dashboard.comments.length} active</span></div>{dashboard.comments.length ? dashboard.comments.map((comment) => <div className="moderation-row" key={comment.id}><div><p>{comment.content}</p><small>Published {formatTime(comment.created_at)}</small></div><button className="danger-icon" aria-label="Delete comment" onClick={() => void deleteComment(comment.id)}><Trash2 size={16}/></button></div>) : <EmptyState text="There are no active comments right now."/>}</section>}
+          {profileTab === 'project-video-manager' && canManageProjectVideo && (
+            <ProjectVideoManager
+              profileRole={dashboard.profile.role}
+              profileDisplayName={dashboard.profile.display_name}
+              gateToken={gateToken}
+              publishedVideo={dashboard.active_video ?? null}
+              onPublishedVideoChange={(nextVideo) => {
+                setDashboard((current) =>
+                  current ? { ...current, active_video: nextVideo } : current,
+                );
+                setVideoUrl(nextVideo?.playback_url ?? '');
+                setDownloadUrl(
+                  nextVideo?.playback_url ||
+                    sanitizeHttpsVideoUrl(env.initialDownloadUrl) ||
+                    '',
+                );
+              }}
+              onNotify={showToast}
+            />
+          )}
           {profileTab === 'analytics' && <section className="panel-card" onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave}><div className="panel-title"><div><h2>Project analytics</h2><p>Stored until the administrator manually clears them.</p></div><select value={analyticsDays} onChange={(e) => setAnalyticsDays(Number(e.target.value))}><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option></select></div><div className="metric-grid compact"><Metric label="Visits" value={dashboard.analytics.visits} icon={<Eye/>}/><Metric label="Unique visitors*" value={dashboard.analytics.uniqueVisitors} icon={<Users/>}/><Metric label="Video plays" value={dashboard.analytics.plays} icon={<Play/>}/><Metric label="Unique viewers*" value={dashboard.analytics.uniqueViewers} icon={<Video/>}/><Metric label="Estimated active (5m)" value={dashboard.analytics.liveVisitorsEstimate} icon={<Activity/>}/><Metric label="Likes" value={dashboard.analytics.likes} icon={<Heart/>}/><Metric label="Comments" value={dashboard.analytics.comments} icon={<MessageCircle/>}/></div><AnalyticsChart data={dashboard.daily}/><div className="analytics-actions"><button className="secondary-button" onClick={() => void exportAnalytics()}><FileSpreadsheet size={16}/> Export CSV</button>{dashboard.profile.role === 'admin' && <button className="danger-button" onClick={() => void clearAnalytics()}><Trash2 size={15}/> Clear analytics history</button>}</div><p className="dash-footnote">*Unique visitor and viewer figures are estimates, not verified people. Browser storage changes or multiple devices may affect them.</p></section>}
-          {profileTab === 'members' && <section className="panel-card" onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave}><div className="panel-title"><div><h2>Project member accounts</h2><p>Eight individual accounts · one administrator · no password recovery</p></div><button className="secondary-button" onClick={downloadMemberDirectory}><FileSpreadsheet size={15}/> Export directory</button></div><div className="member-directory">{dashboard.members.map((member) => <div className="member-directory-card" key={member.id}><span className="avatar-mini">{member.member_code}</span><div className="member-directory-main"><strong><MemberName name={member.display_name}/></strong><small>Account status: Provisioned</small></div><span className={member.role === 'admin' ? 'tiny-tag' : 'member-tag'}>{member.role === 'admin' ? 'ADMIN' : 'MEMBER'}</span></div>)}</div><p className="permission-note"><LockKeyhole size={14}/> This directory never displays passwords. Passwords are entered locally during account setup. No password-reset feature is enabled. Aman remains the sole administrator.</p></section>}
+          {profileTab === 'members' && <section className="panel-card" onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave}><div className="panel-title"><div><h2>Project member accounts</h2><p>Six individual accounts · one administrator · no password recovery</p></div><button className="secondary-button" onClick={downloadMemberDirectory}><FileSpreadsheet size={15}/> Export directory</button></div><div className="member-directory">{dashboard.members.map((member) => <div className="member-directory-card" key={member.id}><span className="avatar-mini">{member.member_code}</span><div className="member-directory-main"><strong><MemberName name={member.display_name}/></strong><small>Account status: Provisioned</small></div><span className={member.role === 'admin' ? 'tiny-tag' : 'member-tag'}>{member.role === 'admin' ? 'ADMIN' : 'MEMBER'}</span></div>)}</div><p className="permission-note"><LockKeyhole size={14}/> This directory never displays passwords. Passwords are entered locally during account setup. No password-reset feature is enabled. Aman remains the sole administrator.</p></section>}
         </main>
         <footer className="dashboard-footer">PHYSICS DIGITAL HUB <span>·</span> DUAL AXIS SOLAR TRACKER <span>·</span> PRIVATE MEMBER AREA</footer>
         {toast && <div className="toast"><Check size={16}/>{toast}</div>}
@@ -779,26 +1137,213 @@ function App() {
       {screen === 'welcome' && <main className="intro-screen welcome-screen">
         <div className="top-meta"><span className="school-lockup"><img src="/assets/sks-school-crest.webp" alt=""/><School size={14}/> S.K.S PUBLIC SCHOOL</span><span>ANNUAL EXHIBITION · PHYSICS</span></div>
         <div className="welcome-layout">
-          <div className="welcome-copy"><div className="live-label"><span/> SCHOOL PROJECT PRESENTATION</div><p className="pretitle">PROUDLY PRESENTS</p><h1>WELCOME TO<br/><span>PHYSICS DIGITAL HUB</span></h1><p className="welcome-subtitle">Explore how a solar panel follows the Sun across two axes.</p><div className="welcome-rule"><span/><small>A SCHOOL ANNUAL EXHIBITION PROJECT</small></div><button className="intro-continue" type="button" onClick={() => setScreen('members')}>MEET THE TEAM <ArrowRight size={15}/></button></div>
-          <div className="welcome-art"><div className="art-orbit orbit-a"/><div className="art-orbit orbit-b"/><div className="crest-frame"><img src="/assets/sks-school-crest.webp" alt="S.K.S Public School emblem with the motto Knowledge, Wisdom, Success"/></div><SolarTrackerBlueprint/><div className="art-corner corner-one"/><div className="art-corner corner-two"/></div>
+          <div className="welcome-copy">
+            <div className="live-label"><span/> SCHOOL PROJECT PRESENTATION</div>
+            <p className="pretitle">PROUDLY PRESENTS</p>
+            <h1>WELCOME TO<br/><span>PHYSICS DIGITAL HUB</span></h1>
+            <p className="welcome-subtitle">Explore how a solar panel follows the Sun across two axes.</p>
+            <div className="welcome-rule"><span/><small>A SCHOOL ANNUAL EXHIBITION PROJECT</small></div>
+            <div className="welcome-cta-zone" ref={welcomeCtaZoneRef}>
+              <WelcomeTeamButton3D buttonRef={meetTeamBtnRef} onActivate={handleMeetTeamClick} />
+              <FloatingCloudGuidance3D
+                screenVariant="welcome"
+                visible={guidanceVisible}
+                dismissed={guidanceDismissed}
+                ctaZoneRef={welcomeCtaZoneRef}
+                buttonRef={meetTeamBtnRef}
+              />
+            </div>
+          </div>
+          <div className="welcome-art">
+            <div className="art-orbit orbit-a"/><div className="art-orbit orbit-b"/>
+            <aside
+              className="tracker-telemetry-hud"
+              data-testid="tracker-telemetry-hud"
+              data-tracker-status={tracker3dStatus}
+              data-alignment-status={trackerTelemetry.status}
+              aria-label="Simulated Dual Axis Solar Tracker telemetry"
+            >
+              <div className="tracker-hud-head">
+                <span className="tracker-hud-demo">SIMULATED DEMONSTRATION</span>
+                <span className={`tracker-hud-active ${tracker3dStatus === 'fallback' ? 'is-static' : ''}`}>
+                  <i className="tracker-hud-dot" aria-hidden="true" />
+                  {tracker3dStatus === 'fallback' ? 'STATIC VIEW' : 'DUAL AXIS ACTIVE'}
+                </span>
+              </div>
+              <div className="tracker-hud-metrics">
+                <div className="tracker-hud-cell">
+                  <span>AZIMUTH</span>
+                  <strong>{trackerTelemetry.azimuthDeg >= 0 ? `+${trackerTelemetry.azimuthDeg}°` : `${trackerTelemetry.azimuthDeg}°`}</strong>
+                </div>
+                <div className="tracker-hud-cell">
+                  <span>ELEVATION</span>
+                  <strong>{trackerTelemetry.panelElevationDeg}°</strong>
+                </div>
+                <div className="tracker-hud-cell">
+                  <span>SUN POS</span>
+                  <strong>
+                    {trackerTelemetry.sunAzimuthDeg >= 0 ? `+${trackerTelemetry.sunAzimuthDeg}°` : `${trackerTelemetry.sunAzimuthDeg}°`} · {trackerTelemetry.sunAltitudeDeg}°
+                  </strong>
+                </div>
+                <div className="tracker-hud-cell">
+                  <span>ALIGNMENT</span>
+                  <strong className={`is-${trackerTelemetry.status.toLowerCase()}`}>
+                    {trackerTelemetry.status} · {trackerTelemetry.alignmentErrorDeg.toFixed(1)}°
+                  </strong>
+                </div>
+              </div>
+            </aside>
+            <div className={`solar-tracker-3d-stage ${tracker3dStatus === 'ready' ? 'is-ready' : ''}`}>
+              {tracker3dStatus !== 'fallback' && (
+                <Tracker3DErrorBoundary onError={() => setTracker3dStatus('fallback')}>
+                  <Suspense fallback={null}>
+                    <SolarTracker3D
+                      onReady={() => setTracker3dStatus('ready')}
+                      onUnavailable={() => setTracker3dStatus('fallback')}
+                      onTelemetryChange={setTrackerTelemetry}
+                    />
+                  </Suspense>
+                </Tracker3DErrorBoundary>
+              )}
+              {tracker3dStatus === 'ready' && trackerTelemetry.sunHighlighted && trackerTelemetry.sunLabelPos && (
+                <div
+                  className="sun-callout-badge"
+                  data-testid="sun-callout-badge"
+                  style={{
+                    left: `${trackerTelemetry.sunLabelPos.xPct}%`,
+                    top: `${trackerTelemetry.sunLabelPos.yPct}%`,
+                  }}
+                >
+                  <span>SIMULATED SUN</span>
+                  <small>ALT {trackerTelemetry.sunAltitudeDeg}°</small>
+                </div>
+              )}
+              <div className="solar-tracker-fallback" aria-hidden={tracker3dStatus === 'ready'}>
+                <SolarTrackerBlueprint/>
+              </div>
+            </div>
+            <div className="crest-medallion"><img src="/assets/sks-school-crest.webp" alt="S.K.S Public School emblem with the motto Knowledge, Wisdom, Success"/></div>
+            {tracker3dStatus === 'ready' && <span className="tracker-hint">DRAG TO INSPECT · TAP OR HOVER SUN</span>}
+            <div className="art-corner corner-one"/><div className="art-corner corner-two"/>
+          </div>
         </div>
-        <div className="intro-bottom"><span>DUAL AXIS SOLAR TRACKER</span><span className="intro-progress"><i/></span><span>01 / 03</span></div>
+        <div className="intro-bottom"><span>DUAL AXIS SOLAR TRACKER</span><span className="intro-progress intro-progress-stage1"><i/></span><span>01 / 03</span></div>
       </main>}
 
-      {screen === 'members' && <main className="intro-screen members-screen">
-        <div className="members-header"><p className="eyebrow">THE TEAM BEHIND THE MODEL · SIGNAL 02</p><h1><ScrambleText text="BUILT BY" delay={90} duration={720}/><br/><span><ScrambleText text="EIGHT." delay={280} duration={860}/></span><br/><ScrambleText text="DRIVEN BY ONE VISION." delay={520} duration={980}/></h1><p>Meet the project team of S.K.S Public School.</p></div>
-        <div className="credits-list">{MEMBERS.map((member, index) => <div className="credit-line" key={member.code} onPointerMove={handleCardPointerMove} onPointerLeave={handleCardPointerLeave} style={{ animationDelay: `${index * 300}ms` }}><span className="credit-number">{member.code}</span><span className="credit-name"><MemberName name={member.name} scramble delay={260 + index * 210} /></span><span className="credit-mark"/></div>)}</div>
-        <div className="team-solar-marquee" aria-hidden="true"><div className="team-solar-marquee-track"><span>DUAL AXIS TRACKING</span><i>✦</i><span>SOLAR ENERGY</span><i>✦</i><span>PHYSICS IN ACTION</span><i>✦</i><span>RENEWABLE TECHNOLOGY</span><i>✦</i><span>DUAL AXIS TRACKING</span><i>✦</i><span>SOLAR ENERGY</span><i>✦</i><span>PHYSICS IN ACTION</span><i>✦</i><span>RENEWABLE TECHNOLOGY</span><i>✦</i></div></div>
-        <div className="team-tagline"><span/> EIGHT MEMBERS. ONE VISION.</div>
-        <button className="intro-continue members-continue" type="button" onClick={() => setScreen('video')}>WATCH PROJECT EXPLANATION <ArrowRight size={15}/></button>
-        <div className="intro-bottom"><span>PROJECT CREDITS</span><span className="intro-progress"><i className="progress-two"/></span><span>02 / 03</span></div>
-      </main>}
+      {screen === 'members' && (
+        <main
+          ref={teamScreenRef}
+          className={`intro-screen members-screen is-orchestrated ${teamRevealState.complete ? 'is-sequence-complete' : 'is-choreographing'}`}
+          data-testid="team-showcase"
+          data-active-concept={teamRevealState.activeConcept ?? 'complete'}
+          data-auto-follow-state={scrollFollowState}
+          onPointerMove={handleTeamStagePointerMove}
+          onPointerLeave={handleTeamStagePointerLeave}
+        >
+          <TeamShowcaseAtmosphere
+            activeConcept={teamRevealState.activeConcept}
+            sequenceComplete={teamRevealState.complete}
+          />
+          <div className="members-header">
+            <p className="eyebrow">THE TEAM BEHIND THE MODEL · S.K.S PUBLIC SCHOOL</p>
+            <h1>
+              <ScrambleText text="BUILT BY" disableScramble className="hero-reveal-line hero-reveal-1" />
+              <br/>
+              <span><ScrambleText text="SIX." disableScramble className="hero-reveal-line hero-reveal-2" /></span>
+              <br/>
+              <span className="hero-reveal-line hero-reveal-3">DRIVEN BY ONE VISION.</span>
+            </h1>
+            <p>Meet the project team of S.K.S Public School.</p>
+          </div>
+          <div className="credits-list" role="list">
+            {MEMBERS.map((member, index) => {
+              const designation = getMemberDesignation(member.code);
+              const identity = getMemberIdentityProfile(member.code);
+              const timing = getCardRevealTiming(index);
+              const revealSpec = getMemberRevealSpec(member.code);
+              const phase = teamRevealState.phases[index] ?? 'settled';
+              const isTagVisible = Boolean(designation && teamRevealState.tagVisible[index]);
+              return (
+                <article
+                  className={`credit-line is-${identity.tier} is-${identity.variant} is-${phase} reveal-concept-${revealSpec.concept} ${designation ? `has-designation is-${designation.kind}` : ''}`.trim()}
+                  key={member.code}
+                  role="listitem"
+                  tabIndex={phase === 'waiting' ? -1 : 0}
+                  data-member-code={member.code}
+                  data-reveal-phase={phase}
+                  data-reveal-concept={revealSpec.concept}
+                  data-aman-architect-reveal={member.code === '01' ? 'the-architect-of-light' : undefined}
+                  aria-label={`${member.code} ${member.name}${designation ? `, ${designation.label}` : ''}`}
+                  onPointerMove={handleCardPointerMove}
+                  onPointerLeave={handleCardPointerLeave}
+                  style={{
+                    animationDelay: `${index * 300}ms`,
+                    '--sheen-delay': `${timing.sheenDelayMs}ms`,
+                    '--name-extrusion': `${identity.extrusionDepthPx}px`,
+                    '--name-elevation': `${identity.elevationZPx}px`,
+                  } as CSSProperties}
+                >
+                  {designation && (
+                    <DesignationTag3D
+                      designation={designation}
+                      revealConcept={revealSpec.concept}
+                      visible={isTagVisible}
+                    />
+                  )}
+                  {member.code === '01' && <AmanOuterChassis phase={phase} />}
+                  <span className="credit-chassis-extrude" aria-hidden="true" />
+                  <div className="credit-plate">
+                    <div className="credit-plate-cavity" aria-hidden="true" />
+                    <span className="credit-name-halo" aria-hidden="true" />
+                    <CardPrecisionAccents variant={identity.variant} />
+                    <MemberCinematicIntroStage concept={revealSpec.concept} phase={phase} />
+                    <div className="credit-plate-head">
+                      <span className="credit-number">{member.code}</span>
+                      <span className="credit-axis-mark" aria-hidden="true"><i /></span>
+                    </div>
+                    <div className="credit-name">
+                      <DimensionalMemberName
+                        nameText={member.name}
+                        revealDelayMs={revealSpec.nameRevealOffsetMs}
+                        concept={revealSpec.concept}
+                        phase={phase}
+                      >
+                        <MemberName name={member.name} showInlineBadge={false} />
+                      </DimensionalMemberName>
+                    </div>
+                    <div className="credit-plate-foot" aria-hidden="true">
+                      <span className="credit-rule" />
+                      <span className="credit-mark" />
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div className="team-solar-marquee" aria-hidden="true"><div className="team-solar-marquee-track"><span>DUAL AXIS TRACKING</span><i>✦</i><span>SOLAR ENERGY</span><i>✦</i><span>PHYSICS IN ACTION</span><i>✦</i><span>RENEWABLE TECHNOLOGY</span><i>✦</i><span>DUAL AXIS TRACKING</span><i>✦</i><span>SOLAR ENERGY</span><i>✦</i><span>PHYSICS IN ACTION</span><i>✦</i><span>RENEWABLE TECHNOLOGY</span><i>✦</i></div></div>
+          <div className="team-tagline"><span/> SIX MEMBERS. ONE VISION.</div>
+          <div className="members-cta-zone" ref={membersCtaZoneRef}>
+            <WatchExplanationButton3D
+              buttonRef={watchExplanationBtnRef}
+              onActivate={handleWatchExplanationClick}
+            />
+            <FloatingCloudGuidance3D
+              screenVariant="members"
+              visible={membersGuidanceVisible}
+              dismissed={membersGuidanceDismissed}
+              ctaZoneRef={membersCtaZoneRef}
+              buttonRef={watchExplanationBtnRef}
+            />
+          </div>
+          <div className="intro-bottom"><span>PROJECT CREDITS</span><span className="intro-progress intro-progress-stage2"><i className="progress-two"/></span><span>02 / 03</span></div>
+        </main>
+      )}
 
       {screen === 'video' && <main className="video-experience">
         <header className="public-header"><div className="public-brand"><img src="/assets/sks-school-crest.webp" alt="S.K.S Public School logo"/><div><strong>PHYSICS DIGITAL HUB</strong><span>S.K.S PUBLIC SCHOOL · ANNUAL EXHIBITION</span></div></div><div className="public-header-right"><span className="project-chip"><span/> PROJECT LIVE</span><button className="icon-button member-entry" onClick={openMemberPortal} aria-label="Open member access" title="Member access"><UserRound size={19}/></button></div></header>
         <div className="video-heading"><div><p className="eyebrow">THE PROJECT FILM · PRESENTATION 03</p><h1>FOLLOW THE SUN.<br/><span>ACROSS TWO AXES.</span></h1></div><div className="video-heading-mark"><i/> DUAL AXIS SOLAR TRACKER <i/></div></div>
         <section className={`video-grid ${commentPanelOpen ? 'comments-open' : ''}`}>
-          <div className="video-column"><div className="player-shell"><div className="player-topline"><span><i/> MAIN PROJECT FILM</span><span>PHYSICS DIGITAL HUB / 001</span></div>{vimeoEmbedUrl ? <><iframe ref={iframeRef} src={vimeoEmbedUrl} title="Dual Axis Solar Tracker project video" loading="eager" allow="fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onError={() => setVideoError(true)}/>{videoError && <div className="video-error-overlay"><p>Embedded playback is unavailable right now.</p><div>{vimeoId && <a href={`https://vimeo.com/${encodeURIComponent(vimeoId)}${vimeoHash ? `/${encodeURIComponent(vimeoHash)}` : ''}`} target="_blank" rel="noreferrer">OPEN VIDEO ON VIMEO <ExternalLink size={13}/></a>}{downloadUrl && <a href={downloadUrl} target="_blank" rel="noreferrer">DOWNLOAD MP4 <Download size={13}/></a>}<a href="/emergency.html">OPEN EMERGENCY VIDEO PAGE <ExternalLink size={13}/></a></div></div>}</> : <div className="video-placeholder"><div className="placeholder-rings"><div><Play size={28}/></div></div><p className="eyebrow">PROJECT VIDEO</p><h2>THE EXPLAINER FILM<br/><span>WILL APPEAR HERE</span></h2><p>The video player activates when the Vimeo video ID is configured.</p><span className="placeholder-code">VIDEO MODULE · READY FOR CONTENT</span></div>}</div>
+          <div className="video-column"><ProjectVideoStage playbackUrl={videoUrl} downloadUrl={downloadUrl} title="Dual Axis Solar Tracker project video" onPlay={handleVideoPlay} />
             <div className="video-actions"><button className={liked ? 'like-button is-liked' : 'like-button'} onClick={() => void toggleLike()} disabled={busy}><Heart size={18} fill={liked ? 'currentColor' : 'none'}/><span>{liked ? 'LIKED' : 'LIKE'}</span><b>{likeCount.toLocaleString('en-IN')}</b></button><button className="comment-open" onClick={() => setCommentPanelOpen(!commentPanelOpen)} aria-expanded={commentPanelOpen} aria-controls="public-comments-panel"><MessageCircle size={18}/><span>COMMENTS</span><b>{comments.length}</b></button>{downloadUrl ? <a className="download-button" href={downloadUrl} target="_blank" rel="noreferrer"><Download size={17}/> DOWNLOAD MP4 <ExternalLink size={12}/></a> : <span className="download-pending"><ArrowDownToLine size={16}/> DOWNLOAD AVAILABLE SOON</span>}</div>
           </div>
           {commentPanelOpen && <section id="public-comments-panel" className="comments-panel" aria-label="Anonymous project comments" aria-live="polite"><div className="comments-heading"><div><p className="eyebrow">COMMUNITY</p><h2>Project comments</h2></div><button className="icon-button" onClick={() => setCommentPanelOpen(false)} aria-label="Close comments"><X size={18}/></button></div><form className="comment-form" onSubmit={submitComment}><textarea rows={2} value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Write an anonymous comment..." maxLength={500}/><div><small>Anonymous · Automatically removed after 72 hours</small><button className="primary-button" disabled={busy || !commentText.trim()} type="submit">Publish <ArrowRight size={15}/></button></div></form>{commentsError && <div className="inline-error"><span>{commentsError}</span><button onClick={() => setReloadCommentsTick((tick) => tick + 1)}><RefreshCw size={13}/> Retry</button></div>}<div className="comment-list">{comments.length ? comments.map((comment) => <article className="comment-card" key={comment.id}><div className="comment-avatar"><MessageCircle size={14}/></div><div><p>{comment.content}</p><small>ANONYMOUS · {formatTime(comment.created_at)}</small></div></article>) : <div className="empty-comments"><MessageCircle size={22}/><span>No comments yet. Start the conversation.</span></div>}</div></section>}
