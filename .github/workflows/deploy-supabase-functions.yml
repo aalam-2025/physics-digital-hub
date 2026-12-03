@@ -79,11 +79,11 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          supabase functions deploy public-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          supabase functions deploy public-api --remote="$SUPABASE_PROJECT_REF" --use-api --yes
 
       - name: Deploy member-api Edge Function
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          supabase functions deploy member-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          supabase functions deploy member-api --remote="$SUPABASE_PROJECT_REF" --use-api --yes
