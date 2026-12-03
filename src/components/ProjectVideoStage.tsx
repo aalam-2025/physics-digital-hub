@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, ExternalLink, Play, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Download, ExternalLink, Play, RefreshCw } from 'lucide-react';
 import { resolveProjectVideoState } from '../lib/videoSource';
 
 export interface ProjectVideoStageProps {
@@ -9,19 +9,49 @@ export interface ProjectVideoStageProps {
   downloadUrl?: string;
   /** Accessible film title used for the media player label. */
   title: string;
+  /** True while fetching the active video configuration from `public-api`. */
+  isLoading?: boolean;
+  /** Safe user-facing message if `public-api` failed to load the video configuration. */
+  loadError?: string;
+  /** Retry callback invoked when the visitor retries loading from `public-api`. */
+  onRetryLoad?: () => void;
   /** Analytics callback invoked when playback begins. */
   onPlay?: () => void;
 }
 
+export type ProjectVideoStageViewState =
+  | 'loading'
+  | 'api-error'
+  | 'ready'
+  | 'playback-error'
+  | 'empty';
+
+export function getProjectVideoStageViewState(input: {
+  isConfigLoading: boolean;
+  loadError: string;
+  hasPlayableVideo: boolean;
+  playbackError: boolean;
+}): ProjectVideoStageViewState {
+  if (input.isConfigLoading && !input.hasPlayableVideo) return 'loading';
+  if (input.loadError && !input.hasPlayableVideo) return 'api-error';
+  if (input.hasPlayableVideo) {
+    return input.playbackError ? 'playback-error' : 'ready';
+  }
+  return 'empty';
+}
+
 /**
  * Screen 03 public presentation stage for the single published project MP4 video.
- * Renders cleanly in Coming Soon state when no video is published, and plays
- * the Supabase Storage public MP4 URL without visitor login when published.
+ * Renders cleanly across config-loading, API-error, Coming Soon, and published MP4 states,
+ * using native HTML5 controls without autoplay.
  */
 export function ProjectVideoStage({
   playbackUrl,
   downloadUrl = '',
   title,
+  isLoading: isConfigLoading = false,
+  loadError = '',
+  onRetryLoad,
   onPlay,
 }: ProjectVideoStageProps) {
   const { hasPlayableVideo, safePlaybackUrl, safeDownloadUrl } = resolveProjectVideoState({
@@ -31,21 +61,31 @@ export function ProjectVideoStage({
   });
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playbackError, setPlaybackError] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
 
   useEffect(() => {
     setPlaybackError(false);
-    setIsLoading(false);
+    setIsBuffering(false);
   }, [safePlaybackUrl]);
 
   const handleRetryPlayback = () => {
     setPlaybackError(false);
-    setIsLoading(true);
+    setIsBuffering(true);
     videoRef.current?.load();
   };
 
+  const stageViewState = getProjectVideoStageViewState({
+    isConfigLoading,
+    loadError,
+    hasPlayableVideo,
+    playbackError,
+  });
+
   return (
-    <div className="player-shell">
+    <div
+      className="player-shell"
+      data-video-stage-state={stageViewState}
+    >
       <div className="player-topline">
         <span>
           <i /> MAIN PROJECT FILM
@@ -53,7 +93,47 @@ export function ProjectVideoStage({
         <span>PHYSICS DIGITAL HUB / 001</span>
       </div>
 
-      {hasPlayableVideo ? (
+      {isConfigLoading && !hasPlayableVideo ? (
+        <div
+          className="video-config-loading"
+          role="status"
+          aria-live="polite"
+          data-testid="project-video-config-loading"
+        >
+          <div className="placeholder-rings is-loading" aria-hidden="true">
+            <div>
+              <RefreshCw size={24} className="spin" />
+            </div>
+          </div>
+          <p className="eyebrow">PROJECT VIDEO</p>
+          <h2>LOADING PROJECT VIDEO</h2>
+          <p>Checking the latest published presentation film...</p>
+        </div>
+      ) : loadError && !hasPlayableVideo ? (
+        <div
+          className="video-error-overlay"
+          role="alert"
+          data-testid="project-video-api-error"
+        >
+          <AlertTriangle size={26} className="video-error-icon" aria-hidden="true" />
+          <p>{loadError}</p>
+          <div>
+            {onRetryLoad && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={onRetryLoad}
+                data-testid="project-video-api-retry"
+              >
+                <RefreshCw size={13} aria-hidden="true" /> RETRY LOADING
+              </button>
+            )}
+            <a href="/emergency.html">
+              OPEN EMERGENCY VIDEO PAGE <ExternalLink size={13} />
+            </a>
+          </div>
+        </div>
+      ) : hasPlayableVideo ? (
         <>
           <video
             ref={videoRef}
@@ -65,20 +145,20 @@ export function ProjectVideoStage({
             playsInline
             preload="metadata"
             aria-label={title}
-            onLoadStart={() => setIsLoading(true)}
-            onLoadedMetadata={() => setIsLoading(false)}
-            onLoadedData={() => setIsLoading(false)}
-            onCanPlay={() => setIsLoading(false)}
-            onWaiting={() => setIsLoading(true)}
-            onPlaying={() => setIsLoading(false)}
+            onLoadStart={() => setIsBuffering(true)}
+            onLoadedMetadata={() => setIsBuffering(false)}
+            onLoadedData={() => setIsBuffering(false)}
+            onCanPlay={() => setIsBuffering(false)}
+            onWaiting={() => setIsBuffering(true)}
+            onPlaying={() => setIsBuffering(false)}
             onPlay={onPlay}
             onError={() => {
-              setIsLoading(false);
+              setIsBuffering(false);
               setPlaybackError(true);
             }}
           />
 
-          {isLoading && !playbackError && (
+          {isBuffering && !playbackError && (
             <div className="video-loading-pill" role="status" data-testid="project-video-loading">
               <RefreshCw size={12} className="spin" aria-hidden="true" />
               <span>LOADING PROJECT VIDEO...</span>
@@ -86,7 +166,8 @@ export function ProjectVideoStage({
           )}
 
           {playbackError && (
-            <div className="video-error-overlay" data-testid="project-video-error">
+            <div className="video-error-overlay" role="alert" data-testid="project-video-error">
+              <AlertTriangle size={24} className="video-error-icon" aria-hidden="true" />
               <p>Embedded playback could not be loaded right now.</p>
               <div>
                 <button
