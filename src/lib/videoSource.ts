@@ -89,6 +89,24 @@ export function parseEmergencyVideoConfig(raw: unknown): EmergencyVideoConfig {
   };
 }
 
+export interface PublicVideoMetadata {
+  path: string;
+  name: string;
+  sizeBytes: number;
+  updatedAt: string | null;
+}
+
+export interface PublicVideoConfigResponse {
+  video_url?: unknown;
+  mp4_url?: unknown;
+  video_metadata?: {
+    path?: unknown;
+    name?: unknown;
+    size_bytes?: unknown;
+    updated_at?: unknown;
+  } | null;
+}
+
 export function resolveProjectVideoState(source: ProjectVideoSource): {
   hasPlayableVideo: boolean;
   safePlaybackUrl: string;
@@ -103,5 +121,54 @@ export function resolveProjectVideoState(source: ProjectVideoSource): {
     hasPlayableVideo: Boolean(safePlaybackUrl),
     safePlaybackUrl,
     safeDownloadUrl,
+  };
+}
+
+export function resolvePublicApiVideoResponse(
+  payload: PublicVideoConfigResponse | null | undefined,
+  title = 'Dual Axis Solar Tracker project video',
+): {
+  hasPlayableVideo: boolean;
+  safePlaybackUrl: string;
+  safeDownloadUrl: string;
+  metadata: PublicVideoMetadata | null;
+} {
+  const resolved = resolveProjectVideoState({
+    playbackUrl: typeof payload?.video_url === 'string' ? payload.video_url : '',
+    downloadUrl:
+      typeof payload?.mp4_url === 'string'
+        ? payload.mp4_url
+        : typeof payload?.video_url === 'string'
+          ? payload.video_url
+          : '',
+    title,
+  });
+
+  if (!resolved.hasPlayableVideo) {
+    return {
+      ...resolved,
+      metadata: null,
+    };
+  }
+
+  const rawMeta = payload?.video_metadata;
+  const rawName = typeof rawMeta?.name === 'string' ? rawMeta.name.trim() : '';
+  const rawPath = typeof rawMeta?.path === 'string' ? rawMeta.path.trim() : '';
+  const rawSize = Number(rawMeta?.size_bytes ?? 0);
+  const rawUpdatedAt =
+    typeof rawMeta?.updated_at === 'string' && rawMeta.updated_at.trim()
+      ? rawMeta.updated_at.trim()
+      : null;
+
+  return {
+    ...resolved,
+    metadata: rawMeta
+      ? {
+          path: rawPath,
+          name: rawName || 'project-video.mp4',
+          sizeBytes: Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 0,
+          updatedAt: rawUpdatedAt,
+        }
+      : null,
   };
 }

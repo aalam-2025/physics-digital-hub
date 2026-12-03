@@ -3463,6 +3463,53 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   letter-spacing:.1em;
   pointer-events:none;
 }
+.video-config-loading{
+  position:absolute;
+  inset:0;
+  z-index:3;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:24px;
+  background:radial-gradient(circle at center,rgba(8,84,132,.32),transparent 52%),linear-gradient(140deg,#071a2d,#020914);
+}
+.video-config-loading .eyebrow{
+  margin:0 0 8px;
+}
+.video-config-loading h2{
+  margin:0;
+  font:600 clamp(18px,2.2vw,26px)/1.2 var(--display);
+  color:#effaff;
+}
+.video-config-loading>p:not(.eyebrow){
+  margin:10px 0 0;
+  color:#7f9fb9;
+  font-size:12px;
+}
+.video-error-icon{
+  color:#ffca74;
+}
+@media(max-width:640px){
+  .video-config-loading{
+    padding:38px 16px 16px;
+  }
+  .video-config-loading h2{
+    font-size:clamp(16px,4.5vw,21px);
+  }
+  .video-config-loading>p:not(.eyebrow){
+    font-size:11px;
+  }
+  .video-error-overlay{
+    padding:34px 14px 14px;
+    gap:9px;
+  }
+  .video-error-overlay p{
+    font-size:12px;
+    max-width:36ch;
+  }
+}
 .pvm-feedback-banner{
   display:flex;
   align-items:flex-start;

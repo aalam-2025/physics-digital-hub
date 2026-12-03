@@ -23,7 +23,7 @@ import {
 import { isDemoMode } from './lib/config';
 import { canAccessProjectVideoManager } from './lib/projectVideoValidation';
 import type { PublishedProjectVideo } from './lib/projectVideoUpload';
-import { resolveProjectVideoState } from './lib/videoSource';
+import { resolveProjectVideoState, resolvePublicApiVideoResponse, type PublicVideoConfigResponse } from './lib/videoSource';
 import {
   createCinematicScrollDirector,
   type CinematicScrollDirector,
@@ -470,6 +470,8 @@ function App() {
   const [toast, setToast] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [downloadUrl, setDownloadUrl] = useState('');
+  const [videoConfigLoading, setVideoConfigLoading] = useState(false);
+  const [videoConfigError, setVideoConfigError] = useState('');
   const [comments, setComments] = useState<CommentItem[]>(isDemoMode ? readDemoComments() : []);
   const [commentText, setCommentText] = useState('');
   const [commentsError, setCommentsError] = useState('');
@@ -776,29 +778,44 @@ function App() {
     let cancelled = false;
     const load = async () => {
       if (isDemoMode) {
+        setVideoConfigLoading(false);
+        setVideoConfigError('');
         setVideoUrl('');
         setDownloadUrl('');
         setComments(readDemoComments());
         setLiked(safeStorageGet(localStorage, DEMO_LIKE_KEY) === 'true');
         return;
       }
+      setVideoConfigLoading(true);
+      setVideoConfigError('');
+      setCommentsError('');
       try {
-        const result = await publicFunction<{
-          video_url?: string; mp4_url?: string; likes?: number; has_liked?: boolean; comments?: CommentItem[];
-        }>({ action: 'config', browser_id: getBrowserId() });
+        const result = await publicFunction<
+          PublicVideoConfigResponse & {
+            likes?: number;
+            has_liked?: boolean;
+            comments?: CommentItem[];
+          }
+        >({ action: 'config', browser_id: getBrowserId() });
         if (cancelled) return;
-        const resolvedVideo = resolveProjectVideoState({
-          playbackUrl: result.video_url ?? '',
-          downloadUrl: result.mp4_url ?? result.video_url ?? '',
-          title: 'Dual Axis Solar Tracker project video',
-        });
+        const resolvedVideo = resolvePublicApiVideoResponse(
+          result,
+          'Dual Axis Solar Tracker project video',
+        );
         setVideoUrl(resolvedVideo.safePlaybackUrl);
         setDownloadUrl(resolvedVideo.safeDownloadUrl);
         setLikeCount(result.likes ?? 0);
         setLiked(Boolean(result.has_liked));
         setComments(result.comments ?? []);
       } catch {
-        if (!cancelled) setCommentsError('Community features are temporarily unavailable. Please retry in a moment.');
+        if (!cancelled) {
+          setVideoUrl('');
+          setDownloadUrl('');
+          setVideoConfigError('Could not load the project video right now. Please check your connection and retry.');
+          setCommentsError('Community features are temporarily unavailable. Please retry in a moment.');
+        }
+      } finally {
+        if (!cancelled) setVideoConfigLoading(false);
       }
     };
     void load();
@@ -1324,7 +1341,7 @@ function App() {
         <header className="public-header"><div className="public-brand"><img src="/assets/sks-school-crest.webp" alt="S.K.S Public School logo"/><div><strong>PHYSICS DIGITAL HUB</strong><span>S.K.S PUBLIC SCHOOL · ANNUAL EXHIBITION</span></div></div><div className="public-header-right"><span className="project-chip"><span/> PROJECT LIVE</span><button className="icon-button member-entry" onClick={openMemberPortal} aria-label="Open member access" title="Member access"><UserRound size={19}/></button></div></header>
         <div className="video-heading"><div><p className="eyebrow">THE PROJECT FILM · PRESENTATION 03</p><h1>FOLLOW THE SUN.<br/><span>ACROSS TWO AXES.</span></h1></div><div className="video-heading-mark"><i/> DUAL AXIS SOLAR TRACKER <i/></div></div>
         <section className={`video-grid ${commentPanelOpen ? 'comments-open' : ''}`}>
-          <div className="video-column"><ProjectVideoStage playbackUrl={videoUrl} downloadUrl={downloadUrl} title="Dual Axis Solar Tracker project video" onPlay={handleVideoPlay} />
+          <div className="video-column"><ProjectVideoStage playbackUrl={videoUrl} downloadUrl={downloadUrl} title="Dual Axis Solar Tracker project video" isLoading={videoConfigLoading} loadError={videoConfigError} onRetryLoad={() => setReloadCommentsTick((tick) => tick + 1)} onPlay={handleVideoPlay} />
             <div className="video-actions"><button className={liked ? 'like-button is-liked' : 'like-button'} onClick={() => void toggleLike()} disabled={busy}><Heart size={18} fill={liked ? 'currentColor' : 'none'}/><span>{liked ? 'LIKED' : 'LIKE'}</span><b>{likeCount.toLocaleString('en-IN')}</b></button><button className="comment-open" onClick={() => setCommentPanelOpen(!commentPanelOpen)} aria-expanded={commentPanelOpen} aria-controls="public-comments-panel"><MessageCircle size={18}/><span>COMMENTS</span><b>{comments.length}</b></button>{downloadUrl ? <a className="download-button" href={downloadUrl} target="_blank" rel="noreferrer"><Download size={17}/> DOWNLOAD MP4 <ExternalLink size={12}/></a> : <span className="download-pending"><ArrowDownToLine size={16}/> DOWNLOAD AVAILABLE SOON</span>}</div>
           </div>
           {commentPanelOpen && <section id="public-comments-panel" className="comments-panel" aria-label="Anonymous project comments" aria-live="polite"><div className="comments-heading"><div><p className="eyebrow">COMMUNITY</p><h2>Project comments</h2></div><button className="icon-button" onClick={() => setCommentPanelOpen(false)} aria-label="Close comments"><X size={18}/></button></div><form className="comment-form" onSubmit={submitComment}><textarea rows={2} value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Write an anonymous comment..." maxLength={500}/><div><small>Anonymous · Automatically removed after 72 hours</small><button className="primary-button" disabled={busy || !commentText.trim()} type="submit">Publish <ArrowRight size={15}/></button></div></form>{commentsError && <div className="inline-error"><span>{commentsError}</span><button onClick={() => setReloadCommentsTick((tick) => tick + 1)}><RefreshCw size={13}/> Retry</button></div>}<div className="comment-list">{comments.length ? comments.map((comment) => <article className="comment-card" key={comment.id}><div className="comment-avatar"><MessageCircle size={14}/></div><div><p>{comment.content}</p><small>ANONYMOUS · {formatTime(comment.created_at)}</small></div></article>) : <div className="empty-comments"><MessageCircle size={22}/><span>No comments yet. Start the conversation.</span></div>}</div></section>}
